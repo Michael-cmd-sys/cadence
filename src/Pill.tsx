@@ -99,9 +99,19 @@ function Pill() {
         <span class="text-sm leading-5 font-semibold whitespace-nowrap tabular-nums" aria-hidden="true">
           {timer.label()}
         </span>
-        <span class="text-xs leading-4 font-medium whitespace-nowrap text-zinc-900/60 dark:text-zinc-50/60">
-          {stateLabel()}
-        </span>
+        <Show when={!timer.taskName()}>
+          <span class="text-xs leading-4 font-medium whitespace-nowrap text-zinc-900/60 dark:text-zinc-50/60">
+            {stateLabel()}
+          </span>
+        </Show>
+        <Show when={timer.taskName()}>
+          <span
+            class="max-w-[9rem] truncate text-xs leading-4 font-medium text-zinc-900/60 dark:text-zinc-50/60"
+            title={timer.taskName() ?? undefined}
+          >
+            {timer.taskName()}
+          </span>
+        </Show>
       </span>
 
       <span class="h-5 w-px shrink-0 bg-black/10 dark:bg-white/12" aria-hidden="true" />

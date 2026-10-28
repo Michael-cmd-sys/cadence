@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to Cadence are documented in this file, added under
+each release.
+
+Cadence follows **[Keep a Changelog](https://keepachangelog.com/en/1.1.0/)**,
+**[Semantic Versioning](https://semver.org)** (`MAJOR.MINOR.PATCH` — pre-1.0,
+the `0.y.z` phase may break between minors as the product finds its shape),
+and **[Conventional Commits](https://www.conventionalcommits.org)** for
+commit messages. Every release is tagged on git as `vX.Y.Z` (annotated).
+
+Version source of truth: `src-tauri/Cargo.toml` — synced into
+`package.json` / `tauri.conf.json` via `scripts/sync-version.sh`.
+
+## [Unreleased]
+
+## [0.2.0] — 2026-10-27
+
+### Added
+- SQLite persistence (via `sqlx`) with a versioned migration system:
+  `tasks` and `sessions` tables in a strict BCNF design, WAL journal mode,
+  foreign keys enabled. Database lives in the OS app-data dir.
+- Task timer: `Start` records a session against the selected task;
+  `Stop`/`Reset` (from the Home window, the floating pill, or the tray menu)
+  all finalize the session. Worked seconds exclude paused time.
+- Task management commands: quick-create, list, archive.
+- Home page: task picker + quick-create, and a **Today** list of recorded
+  sessions (task, time window, worked duration).
+- Floating pill now displays the name of the current task.
+- Version sync script (`scripts/sync-version.sh`, with `check` mode) and
+  this changelog.
+
+## [0.1.0] — 2026-10-14
+
+### Added
+- Initial Tauri v2 + SolidJS + Tailwind app shell with routing and two
+  windows (`main` and the floating always-on-top `pill`).
+- Rust-backed timer (status/elapsed ticks, single source of truth in
+  Rust, sync across windows) with start/pause/stop/reset.
+- Close-to-tray behavior and a tray menu (show, start/pause, reset,
+  pill toggle, quit).
+
+[Unreleased]: https://github.com/Michael-cmd-sys/cadence/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Michael-cmd-sys/cadence/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Michael-cmd-sys/cadence/releases/tag/v0.1.0

@@ -91,11 +91,82 @@ button {
   outline: none;
 }
 
-#greet-input {
-  margin-right: 5px;
+/* Timer control panel (main window) */
+.task-panel,
+.sessions-panel {
+  margin: 14px auto 8px;
+  padding: 16px 28px;
+  max-width: 460px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
 }
 
-/* Timer control panel (main window) */
+.task-panel h3,
+.sessions-panel h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.task-picker {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.task-panel select,
+.task-panel input {
+  max-width: 260px;
+}
+
+.error-line {
+  color: #b3382c;
+  font-size: 12.5px;
+  margin: 6px 0 0;
+}
+
+.sessions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.session-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  font-size: 13.5px;
+}
+
+.session-row:last-child {
+  border-bottom: none;
+}
+
+.session-task {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.session-time {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
+.session-dur {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 58px;
+  text-align: right;
+}
 .timer-panel {
   margin: 28px auto 8px;
   padding: 20px 28px 16px;
