@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
+import Icons from "unplugin-icons/vite";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
 // @ts-expect-error type error without @types/node package
@@ -14,7 +15,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [solid(), tailwindcss()],
+  plugins: [solid(), tailwindcss(), Icons({ compiler: "solid" })],
 
   // Multi-window: main control panel + floating pill overlay.
   build: {

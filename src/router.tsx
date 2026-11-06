@@ -1,6 +1,7 @@
 import { createRouter, defineRoutes, memoryHistory } from "@solidjs/router";
 import App from "./App";
 import Home from "./pages/Home";
+import Breathe from "./pages/Breathe";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 
@@ -17,6 +18,7 @@ export const Router = createRouter({
       component: App,
       children: [
         { path: "/", component: Home },
+        { path: "/breathe", component: Breathe },
         { path: "/settings", component: Settings },
         { path: "*404", component: NotFound },
       ],

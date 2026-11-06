@@ -14,6 +14,71 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
 
 ## [Unreleased]
 
+### Added
+- Desktop app shell: full-height sidebar (Today / Breathe / Settings) with a
+  scrolling content pane — the window behaves like an app, not a web page.
+- Home rebuilt as a task list: per-task rows with today's live totals and
+  quick-start play, a live-session strip (FSM-labeled Pause/Resume, End),
+  the timeline band, and the session log — a todo app with a clock, in
+  Linear/Rize language.
+- Designed empty states: fresh install shows one quiet centered moment with
+  the single next action; "tasks but nothing logged yet" gets its own.
+- Breathe page: a one-minute paced-breathing ritual (4s in, 6s out, six
+  cycles) driven by a small frontend state machine.
+- Icons from the Lucide library (https://lucide.dev, ISC) delivered through
+  `unplugin-icons` as build-time Solid components for navigation and
+  transport controls; no glyph stand-ins.
+- One illustration, exactly where it earns its place: the fresh-install
+  empty state carries unDraw's blank-canvas scene (the day, unwritten),
+  recolored to the Cadence palette (paper canvas, steel easel, sage voice);
+  sourced from the free-SVG-illustrations list, permissive license.
+
+### Changed
+- Home uses the desktop window instead of one skinny column: Tasks and
+  Sessions sit side by side (3:2) at desktop widths, stacking in narrow
+  windows, with the timeline band spanning the full width beneath; the
+  Breathe orb scales with the viewport (52vh, clamp-capped) so the
+  instrument owns its page.
+- Hierarchy by scale, per Refactoring UI: 20px page title, 40px live timer in
+  the running strip (the app's "big honest numbers"), taller rows and
+  controls, uppercase section labels, a thicker timeline band, and the
+  fresh-install empty state centered in the pane instead of floating at the
+  top.
+- One color recipe on every surface: sage demoted to a data voice (completed
+  ghosts in the timeline band); the Breathe page now wears the shared
+  neutral+ember palette — its orb is a raised neutral instrument that takes
+  the ember hairline and glow when engaged, and Begin uses the standard
+  ember primary. Decorative wordmark dot removed.
+- Visual identity rebuilt on its stated DNA: dark-first with Linear's
+  discipline (hairline borders, weight-over-size hierarchy, quiet greys) and
+  Rize's warmth (one living amber accent, big honest numbers).
+- Icons switched from hand-vendored geometry to the Lucide library via
+  `unplugin-icons` (`~icons/lucide/*`): components are generated at build
+  time and compiled by our own Solid 2 transform, avoiding `lucide-solid`'s
+  hard coupling to the Solid 1 runtime (`splitProps` no longer exists).
+- Palette derived from research and vision science, not imitation: two
+  colored voices on neutral ground — ember `#d68d2e` (engaged: running,
+  primary control, live block; warm/earthy, comfortable for dark-mode detail,
+  periphery-safe) and sage `#5b8a6f` (restorative: breathe, done; nature hue
+  per attention-restoration evidence, desaturated per dark-theme guidance) —
+  with fault `#d4573f` for errors only. Full derivation in
+  `docs/design/palette.md`; WCAG ratios documented in `src/theme.css`.
+- Type: Overpass (Highway Gothic signage lineage — made to be read at a
+  glance) for UI; Overpass Mono for every number the clock touches. Design
+  tokens live once in `@theme` (`src/theme.css`); fontsource subsets strip
+  OpenType features, so tabular digits come from the mono family itself.
+- Start/Pause/Resume collapsed into a single state-labeled control derived
+  from the timer FSM on every surface (Home, pill); "End session" is the
+  only secondary action.
+- Ambient motion reduced to one motif: a ~6 breaths/minute pulse on the
+  running state, disabled under `prefers-reduced-motion`.
+- Timer core extracted into an explicit finite state machine
+  (`src-tauri/src/timer.rs`): each phase holds only the data valid in that
+  state, transitions are total functions, and transition assumptions are
+  covered by unit tests.
+- Status copy unified across surfaces: the Home page now uses the pill's
+  wording (`Ready`/`Focus`/`Paused`, `Resume` instead of `Focusing`/`Continue`).
+
 ## [0.2.0] — 2026-10-27
 
 ### Added

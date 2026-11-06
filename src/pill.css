@@ -1,9 +1,6 @@
-@import "tailwindcss";
+@import "./theme.css";
 
-/* Transparent Tauri window shell — the only raw CSS the pill needs.
-   Everything visual lives as utilities in Pill.tsx.
-   The window is click-through by default (setIgnoreCursorEvents below);
-   only the pill element itself re-enables hit-testing. */
+/* Transparent Tauri shell: the padding around the pill stays click-through. */
 html,
 body {
   margin: 0;
@@ -20,10 +17,3 @@ body {
   justify-content: flex-start;
   padding: 8px;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .pill-progress-fill {
-    transition: none !important;
-  }
-}
-

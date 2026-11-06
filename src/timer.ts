@@ -4,6 +4,15 @@ import { createMemo, createSignal } from "solid-js";
 
 export type TimerStatus = "idle" | "running" | "paused";
 
+export const timerView = {
+  idle: { label: "Ready", primary: "Start", icon: "play" },
+  running: { label: "Focus", primary: "Pause", icon: "pause" },
+  paused: { label: "Paused", primary: "Resume", icon: "play" },
+} as const satisfies Record<
+  TimerStatus,
+  { label: string; primary: string; icon: "play" | "pause" }
+>;
+
 export interface TimerSnapshot {
   status: TimerStatus;
   elapsed_secs: number;
@@ -20,15 +29,24 @@ export function formatElapsed(totalSecs: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+export function humanDuration(totalSecs: number): string {
+  const m = Math.round(totalSecs / 60);
+  const h = Math.floor(m / 60);
+  if (m < 1) return "0m";
+  return h > 0 ? `${h}h ${m % 60}m` : `${m}m`;
+}
+
 /** Shared timer store: Rust is the source of truth, events keep windows in sync. */
 export function createTimerStore() {
   const [status, setStatus] = createSignal<TimerStatus>("idle");
   const [elapsed, setElapsed] = createSignal(0);
+  const [taskId, setTaskId] = createSignal<number | null>(null);
   const [taskName, setTaskName] = createSignal<string | null>(null);
 
   const apply = (snap: TimerSnapshot) => {
     setStatus(snap.status);
     setElapsed(snap.elapsed_secs);
+    setTaskId(snap.task_id ?? null);
     setTaskName(snap.task_name ?? null);
   };
 
@@ -60,7 +78,7 @@ export function createTimerStore() {
 
   const label = createMemo(() => formatElapsed(elapsed()));
 
-  return { status, elapsed, taskName, label, refresh, start, pause, stop, reset };
+  return { status, elapsed, taskId, taskName, label, refresh, start, pause, stop, reset };
 }
 
 export type TimerStore = ReturnType<typeof createTimerStore>;

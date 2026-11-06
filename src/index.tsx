@@ -1,7 +1,9 @@
 /* @refresh reload */
 import { render } from "@solidjs/web";
 import { Router } from "./router";
-import "./index.css";
+import "@fontsource-variable/overpass";
+import "@fontsource-variable/overpass-mono";
+import "./theme.css";
 
 render(
   () => (
