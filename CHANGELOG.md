@@ -78,6 +78,14 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
   covered by unit tests.
 - Status copy unified across surfaces: the Home page now uses the pill's
   wording (`Ready`/`Focus`/`Paused`, `Resume` instead of `Focusing`/`Continue`).
+- Task archiving wired: the task detail panel can archive a task (two-step
+  confirm, blocked while the task is on the clock); archived tasks leave
+  the list. The backend command existed since 0.2.0 but had no UI.
+
+### Removed
+- Dead `timer_reset` command and frontend export — it was identical to
+  stop and never called from any surface; the tray "Reset timer" item
+  kept its direct-to-impl path.
 
 ## [0.2.0] — 2026-10-27
 

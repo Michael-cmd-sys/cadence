@@ -183,15 +183,6 @@ async fn timer_stop(
 }
 
 #[tauri::command]
-async fn timer_reset(
-    app: AppHandle,
-    db: State<'_, Db>,
-    inner: State<'_, Mutex<Timer>>,
-) -> Result<Snapshot, String> {
-    timer_stop_impl(&app, &db, &inner).await
-}
-
-#[tauri::command]
 async fn task_create(db: State<'_, Db>, name: String) -> Result<TaskRow, String> {
     let name = name.trim().to_string();
     if name.is_empty() {
@@ -435,7 +426,6 @@ pub fn run() {
             timer_start,
             timer_pause,
             timer_stop,
-            timer_reset,
             task_create,
             task_list,
             task_archive,

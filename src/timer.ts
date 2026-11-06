@@ -65,8 +65,6 @@ export function createTimerStore() {
     apply(await invoke<TimerSnapshot>("timer_pause"));
   const stop = async () =>
     apply(await invoke<TimerSnapshot>("timer_stop"));
-  const reset = async () =>
-    apply(await invoke<TimerSnapshot>("timer_reset"));
 
   // Live updates from Rust (state changes + 4Hz tick while running).
   // Guarded so plain `vite dev` in a browser doesn't crash.
@@ -78,7 +76,7 @@ export function createTimerStore() {
 
   const label = createMemo(() => formatElapsed(elapsed()));
 
-  return { status, elapsed, taskId, taskName, label, refresh, start, pause, stop, reset };
+  return { status, elapsed, taskId, taskName, label, refresh, start, pause, stop };
 }
 
 export type TimerStore = ReturnType<typeof createTimerStore>;

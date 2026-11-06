@@ -21,6 +21,7 @@ export interface SessionRow {
 
 export const listTasks = () => invoke<TaskRow[]>("task_list");
 export const createTask = (name: string) => invoke<TaskRow>("task_create", { name });
+export const archiveTask = (id: number) => invoke("task_archive", { id });
 export const todaySessions = () => invoke<SessionRow[]>("sessions_today");
 
 /** HH:MM in the user's locale, from a unix-epoch seconds value. */

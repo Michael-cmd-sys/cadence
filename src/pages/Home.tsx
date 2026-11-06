@@ -4,10 +4,10 @@ import IconPlay from "~icons/lucide/play";
 import IconPlus from "~icons/lucide/plus";
 import IconStop from "~icons/lucide/square";
 import IconX from "~icons/lucide/x";
-import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { paths } from "../router";
 import { createTimerStore, formatElapsed, humanDuration, timerView } from "../timer";
-import { clockFromEpoch, createTask, listTasks, todaySessions } from "../tasks";
+import { archiveTask, clockFromEpoch, createTask, listTasks, todaySessions } from "../tasks";
 import type { SessionRow, TaskRow } from "../tasks";
 import emptyCanvas from "../assets/empty-canvas.svg";
 
@@ -41,10 +41,18 @@ function Home() {
   const [error, setError] = createSignal("");
   const [clock, setClock] = createSignal(Date.now() / 1000);
   const [selectedId, setSelectedId] = createSignal<number | null>(null);
+  const [confirmingArchive, setConfirmingArchive] = createSignal(false);
   let taskInput: HTMLInputElement | undefined;
 
   const selected = createMemo(
     () => tasks().find((t) => t.id === selectedId()) ?? null,
+  );
+
+  createEffect(
+    () => selectedId(),
+    () => {
+      setConfirmingArchive(false);
+    },
   );
 
   const selectedSessions = createMemo(() =>
@@ -134,6 +142,20 @@ function Home() {
       setError("");
       await timer.stop();
       await refreshSessions();
+    } catch (err) {
+      report(err);
+    }
+  };
+
+  const archiveSelected = async () => {
+    const t = selected();
+    if (!t) return;
+    try {
+      setError("");
+      await archiveTask(t.id);
+      setSelectedId(null);
+      await refreshTasks();
+      void refreshSessions();
     } catch (err) {
       report(err);
     }
@@ -434,6 +456,25 @@ function Home() {
               <p class="mt-6 font-mono text-[13px] font-medium text-accent">
                 On the clock — {timer.label()}
               </p>
+            </Show>
+
+            <Show
+              when={
+                !(timer.taskId() === t().id && timer.status() !== "idle")
+              }
+            >
+              <button
+                class={`${stripGhost} mt-6 ${confirmingArchive() ? "text-fault" : ""}`}
+                onClick={() => {
+                  if (!confirmingArchive()) {
+                    setConfirmingArchive(true);
+                    return;
+                  }
+                  void archiveSelected();
+                }}
+              >
+                {confirmingArchive() ? "Confirm archive?" : "Archive"}
+              </button>
             </Show>
 
             <div class="mt-7 border-t border-line pt-5">
