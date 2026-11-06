@@ -1,14 +1,27 @@
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
 import { Dynamic } from "@solidjs/web";
 import IconPause from "~icons/lucide/pause";
 import IconPlay from "~icons/lucide/play";
 import IconStop from "~icons/lucide/square";
-import { createMemo, onCleanup, Show } from "solid-js";
-import { createTimerStore, timerView } from "./timer";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  Show,
+} from "solid-js";
+import { createTimerStore, timerView, type TimerStatus } from "./timer";
 import "./pill.css";
+
+/* Dynamic island: click-through capsule idle, opens on hover or whenever
+   the timer state changes; closes when the cursor leaves. */
 
 const FOCUS_LENGTH_SECS = 25 * 60;
 const PILL_HEIGHT = 56;
+const LEAVE_LAG_MS = 140;
+const ATTENTION_MS = 2200;
+const EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
 
 const dotFor = {
   idle: "bg-ink-3",
@@ -18,31 +31,71 @@ const dotFor = {
 
 const iconFor = { play: IconPlay, pause: IconPause } as const;
 
+const inApp = () => "__TAURI_INTERNALS__" in window;
+
 export default function Pill() {
   const timer = createTimerStore();
+  const [hover, setHover] = createSignal(false);
+  const [attn, setAttn] = createSignal(false);
+  let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+  let attnTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearPending = () => {
+    clearTimeout(leaveTimer);
+    clearTimeout(attnTimer);
+  };
+  onCleanup(clearPending);
+
+  const expanded = createMemo(() => hover() || attn());
+
+  const pulse = () => {
+    clearTimeout(attnTimer);
+    setAttn(true);
+    attnTimer = setTimeout(() => setAttn(false), ATTENTION_MS);
+  };
+
+  let prevStatus: TimerStatus | undefined;
+  createEffect(
+    () => timer.status(),
+    (status) => {
+      if (prevStatus !== undefined && prevStatus !== status) pulse();
+      prevStatus = status;
+    },
+  );
+
+  const setClickThrough = (ignored: boolean) => {
+    if (!inApp()) return;
+    void getCurrentWindow().setIgnoreCursorEvents(ignored).catch(() => {});
+  };
+  const applyHover = (on: boolean) => {
+    clearTimeout(leaveTimer);
+    if (on) setClickThrough(false);
+    else leaveTimer = setTimeout(() => setHover(false), LEAVE_LAG_MS);
+    if (on) setHover(true);
+  };
 
   const attachBehaviors = (el: HTMLDivElement) => {
-    if (!("__TAURI_INTERNALS__" in window)) return;
-    const win = getCurrentWindow();
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const w = Math.ceil(entry.contentRect.width) + 16; // #pill-root padding
-        win
-          .setSize(new LogicalSize(w, PILL_HEIGHT))
-          .catch((e) => console.error("[pill] setSize failed:", e));
-      }
-    });
-    ro.observe(el);
-    onCleanup(() => ro.disconnect());
+    if (inApp()) {
+      const win = getCurrentWindow();
+      const ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const w = Math.ceil(entry.contentRect.width) + 16; // #pill-root padding
+          win
+            .setSize(new LogicalSize(w, PILL_HEIGHT))
+            .catch((e) => console.error("[pill] setSize failed:", e));
+        }
+      });
+      ro.observe(el);
+      onCleanup(() => ro.disconnect());
 
-    win.setIgnoreCursorEvents(true).catch(() => {});
-    const enable = () => win.setIgnoreCursorEvents(false).catch(() => {});
-    const disable = () => win.setIgnoreCursorEvents(true).catch(() => {});
-    el.addEventListener("mouseenter", enable);
-    el.addEventListener("mouseleave", disable);
-    onCleanup(() => {
-      el.removeEventListener("mouseenter", enable);
-      el.removeEventListener("mouseleave", disable);
+      win.setIgnoreCursorEvents(true).catch(() => {});
+      void listen<boolean>("pill://hover", (e) => applyHover(e.payload)).catch(
+        () => {},
+      );
+    }
+    el.addEventListener("mouseenter", () => applyHover(true));
+    el.addEventListener("mouseleave", () => {
+      setClickThrough(true);
+      applyHover(false);
     });
   };
 
@@ -57,12 +110,15 @@ export default function Pill() {
   };
 
   const beginDrag = (e: MouseEvent) => {
+    if (!inApp()) return;
     if ((e.target as HTMLElement).closest("button")) return;
     void getCurrentWindow().startDragging().catch(() => {});
   };
 
   const pillBtn =
     "flex size-7 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-ink-3 transition-colors duration-150 hover:bg-white/8 hover:text-ink active:bg-white/14 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-dim";
+
+  const revealBase = `${EASE} transition-[max-width,opacity] duration-300 overflow-hidden motion-reduce:transition-none`;
 
   return (
     <div
@@ -80,15 +136,16 @@ export default function Pill() {
         aria-hidden="true"
       />
 
-      <span class="flex min-w-0 items-baseline gap-1.5">
+      <span class="flex min-w-0 shrink-0 items-baseline gap-1.5">
         <span class="font-mono text-[13.5px] leading-5 font-medium whitespace-nowrap" aria-hidden="true">
           {timer.label()}
         </span>
-        <Show when={!timer.taskName()}>
-          <span class="text-xs leading-4 font-medium whitespace-nowrap text-ink-2">
-            {view().label}
-          </span>
-        </Show>
+      </span>
+
+      <span
+        aria-hidden={expanded() ? "false" : "true"}
+        class={`flex shrink-0 items-baseline gap-1.5 ${revealBase} ${expanded() ? "opacity-100 max-w-80" : "opacity-0 max-w-0"}`}
+      >
         <Show when={timer.taskName()}>
           <span
             class="max-w-36 truncate text-xs leading-4 font-medium text-ink-2"
@@ -97,16 +154,24 @@ export default function Pill() {
             {timer.taskName()}
           </span>
         </Show>
+        {!timer.taskName() && (
+          <span class="text-xs leading-4 font-medium whitespace-nowrap text-ink-2">
+            {view().label}
+          </span>
+        )}
       </span>
 
-      <span class="h-5 w-px shrink-0 bg-white/12" aria-hidden="true" />
-
-      <span class="ml-auto flex items-center gap-0.5">
+      <span
+        aria-hidden={expanded() ? "false" : "true"}
+        class={`flex items-center ${revealBase} ${expanded() ? "opacity-100 max-w-80" : "opacity-0 max-w-0"}`}
+      >
+        <span class="mr-1.5 h-5 w-px bg-white/12" aria-hidden="true" />
         <button
           class={pillBtn}
           onClick={primary}
           title={view().primary}
           aria-label={view().primary}
+            tabindex={expanded() ? 0 : -1}
         >
           <Dynamic
             component={iconFor[view().icon]}
@@ -121,6 +186,7 @@ export default function Pill() {
             onClick={() => void timer.stop()}
             title="End session"
             aria-label="End session"
+          tabindex={expanded() ? 0 : -1}
           >
             <IconStop width={12} height={12} class="fill-current" />
           </button>
@@ -128,7 +194,9 @@ export default function Pill() {
       </span>
 
       <span
-        class="absolute right-3.5 left-3.5 bottom-1.25 h-0.5 overflow-hidden rounded-full bg-white/10"
+        class={`absolute right-3.5 left-3.5 bottom-1.25 h-0.5 overflow-hidden rounded-full bg-white/10 ${
+          expanded() ? "opacity-100" : "opacity-0"
+        } transition-opacity duration-300 ${EASE} motion-reduce:transition-none`}
         aria-hidden="true"
       >
         <span

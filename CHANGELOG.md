@@ -81,6 +81,12 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
 - Task archiving wired: the task detail panel can archive a task (two-step
   confirm, blocked while the task is on the clock); archived tasks leave
   the list. The backend command existed since 0.2.0 but had no UI.
+- The floating pill is a dynamic island: a click-through capsule that shows
+  only the status dot and the clock at rest, opens on hover (hover is
+  detected by a Rust cursor poll so it works while click-through) or for a
+  couple of seconds whenever the timer state changes, and closes when the
+  cursor leaves. Morph uses one eased width transition; reduced motion
+  collapses it instantly.
 
 ### Removed
 - Dead `timer_reset` command and frontend export — it was identical to

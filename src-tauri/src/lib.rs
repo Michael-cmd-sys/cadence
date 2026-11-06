@@ -6,6 +6,7 @@ use tauri::{
     AppHandle, Emitter, Manager, State, WindowEvent,
     menu::{MenuBuilder, MenuItemBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    PhysicalPosition, PhysicalSize,
 };
 
 mod db;
@@ -284,6 +285,52 @@ async fn sessions_today(db: State<'_, Db>) -> Result<Vec<SessionRow>, String> {
         .collect())
 }
 
+/// Cursor is over the window's outer bounds with `margin` px forgiveness.
+/// A poll drives the pill's hover state because mouseenter cannot fire while
+/// the pill window is click-through.
+fn cursor_in_rect(
+    origin: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+    cursor: PhysicalPosition<f64>,
+    margin: f64,
+) -> bool {
+    let left = origin.x as f64 - margin;
+    let right = origin.x as f64 + size.width as f64 + margin;
+    let top = origin.y as f64 - margin;
+    let bottom = origin.y as f64 + size.height as f64 + margin;
+    cursor.x >= left && cursor.x <= right && cursor.y >= top && cursor.y <= bottom
+}
+
+fn spawn_pill_hover(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_millis(150));
+        let mut last: Option<bool> = None;
+        loop {
+            interval.tick().await;
+            let Some(pill) = app.get_webview_window("pill") else {
+                continue;
+            };
+            if !pill.is_visible().unwrap_or(false) {
+                continue;
+            }
+            let inside = match (
+                app.cursor_position(),
+                pill.outer_position(),
+                pill.outer_size(),
+            ) {
+                (Ok(cursor), Ok(origin), Ok(size)) => Some(cursor_in_rect(origin, size, cursor, 6.0)),
+                // Wayland may have no global cursor coordinates; the pill then
+                // falls back to mouseenter once it is no longer click-through.
+                _ => None,
+            };
+            if inside != last {
+                let _ = app.emit_to("pill", "pill://hover", inside.unwrap_or(false));
+                last = inside;
+            }
+        }
+    });
+}
+
 fn spawn_ticker(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_millis(250));
@@ -313,6 +360,7 @@ pub fn run() {
             app.manage(pool);
 
             spawn_ticker(handle.clone());
+            spawn_pill_hover(handle.clone());
 
             let show = MenuItemBuilder::new("Show Cadence").id("show").build(app)?;
             let start_pause = MenuItemBuilder::new("Start timer")
@@ -433,4 +481,23 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod hover_tests {
+    use super::*;
+
+    fn rect(x: i32, y: i32, w: u32, h: u32) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+        (PhysicalPosition::new(x, y), PhysicalSize::new(w, h))
+    }
+
+    #[test]
+    fn cursor_inside_window_and_margin() {
+        let (origin, size) = rect(1000, 12, 248, 56);
+        assert!(cursor_in_rect(origin, size, PhysicalPosition::new(1100.0, 40.0), 6.0));
+        assert!(cursor_in_rect(origin, size, PhysicalPosition::new(999.0, 40.0), 6.0));
+        assert!(!cursor_in_rect(origin, size, PhysicalPosition::new(900.0, 40.0), 6.0));
+        assert!(cursor_in_rect(origin, size, PhysicalPosition::new(1100.0, 70.0), 20.0));
+        assert!(!cursor_in_rect(origin, size, PhysicalPosition::new(1100.0, 90.0), 20.0));
+    }
 }
