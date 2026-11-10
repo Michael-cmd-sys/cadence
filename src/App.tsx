@@ -24,18 +24,18 @@ export default function App(props: RouteSectionProps) {
         <nav class="flex flex-col gap-0.5" aria-label="Primary">
           <For each={navItems}>
             {(item) => {
-              const active = location.pathname === item.href;
+              const active = () => location.pathname === item.href;
               return (
                 <a
                   href={item.href}
                   class={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.75 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim ${
-                    active
+                    active()
                       ? "bg-white/6 text-ink"
                       : "text-ink-3 hover:bg-white/4 hover:text-ink-2"
                   }`}
-                  aria-current={active ? "page" : undefined}
+                  aria-current={active() ? "page" : undefined}
                 >
-                  <Show when={active}>
+                  <Show when={active()}>
                     <span
                       class="absolute top-2 bottom-2 -left-3 w-0.5 rounded-full bg-accent"
                       aria-hidden="true"

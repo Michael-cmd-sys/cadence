@@ -34,6 +34,7 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
   sourced from the free-SVG-illustrations list, permissive license.
 
 ### Changed
+- The sidebar active item now updates reactively when the route changes.
 - The pill no longer shows an assumed 25-minute progress target; its visual
   state reflects only the running timer and its controls.
 - Starting a different task during an active session now surfaces the existing
