@@ -6,8 +6,8 @@ throw away their brand hues (indigo, purple), because those belong to their
 products, not ours. Cadence's voice is derived from what this app *is* (a
 humane instrument that keeps time and protects rest) and from the evidence in
 `docs/research/` plus color-vision research. Neutrals were approved as-is; this
-document governs the colored voices: **ember** (primary), **sage**
-(secondary), **brick** (error).
+document governs the colored voices: **ember** (primary), **sage** (reserved
+restorative voice), **brick** (error).
 
 ---
 
@@ -36,30 +36,25 @@ document governs the colored voices: **ember** (primary), **sage**
 
 ## 3. The two voices (and why)
 
-Cadence has exactly two non-neutral states of mind — *engaged* and *at rest* —
-and the palette is that duality:
+The current UI uses one active chromatic voice: *engaged*. Idle and paused
+surfaces stay neutral; a restorative accent remains reserved until a break
+prompt needs one.
 
 **Ember — the engaged voice (primary).** Hue ≈ 36°, deliberately earthy
 (ochre/sodium-lamp, not traffic-cone orange): the color of an instrument's
 pilot light, of incandescent "on". Warm hues are the most comfortable for
 detail on dark (2026 accommodation study), yellow-amber is peripheral-safe
 (unlike red/green, Murch), and it reads as *alive without alarm* — matching
-"gentle escalation" and "no guilt". Applied to: the running state, the primary
-control, the live timeline block, the pill's glow ladder (steps of this one
-hue).
+"gentle escalation" and "no guilt". Applied to the running state, the primary
+control, and the pill's glow ladder (steps of this one hue).
 
-**Sage — the restorative voice (data only).** Hue ≈ 150°, strongly
+**Sage — the restorative voice (reserved).** Hue ≈ 150°, strongly
 desaturated per Material's dark-theme rule. Green/nature hues are the
 restorative family in ART/SRT literature (Kaplan; Ulrich; biophilic workplace
-reviews), and *"substituting a natural object with an artificial one possessing
-similar properties (e.g., color) can produce a comparable restorative effect."*
-But it is a **data voice, never a chrome voice**: completed sessions rest as
-sage ghosts in the timeline band, and nothing else wears it. One revision
-learned the hard way: when sage took over the whole Breathe page, the app
-read as two different products. Every surface shares the same recipe — quiet
-neutrals, ember as the only accent — and meaning, not hue, separates *rest*
-from *work* (the breathe orb is a raised neutral instrument that goes ember
-when engaged; the timeline band tells work-vs-rest by sage-ghost vs ember).
+reviews). The current list-based UI does not use sage; it remains available
+for a future surface where a restorative state needs a distinct data voice.
+The breathing page shares the same neutral-and-ember recipe as the rest of
+the app, so the screens still read as one product.
 
 **Brick — the error voice.** Hue ≈ 10°, desaturated, ≥26° from ember. Only
 for faults. Never a status, never a nudge.
@@ -78,7 +73,7 @@ detail on dark, and blue+ember adjacency flirts with chromostereopsis).
 | `ember` (solid ground: buttons, live dot/block) | `#d68d2e` | 7.2:1 | `#1a1206` → 6.8:1 |
 | `ember-strong` (hover) | `#c07e23` | — | darker ground ⇒ label contrast rises |
 | `ember-dim` (focus rings) | 35% alpha | — | — |
-| `sage` (solid ground: done-ghost accents) | `#5b8a6f` | 5.0:1 | `#0e1512` → 4.7:1 |
+| `sage` (reserved restorative voice) | `#5b8a6f` | 5.0:1 | `#0e1512` → 4.7:1 |
 | `sage-strong` (hover) | `#4f7d62` | — | — |
 | `sage-dim` (focus rings, reserved) | 35% alpha | — | — |
 | `fault` (errors only) | `#d4573f` | 4.9:1 | — |
@@ -89,15 +84,13 @@ Neutrals (unchanged, approved): canvas `#0b0c0e`, raised `#111317`, inset
 
 ## 5. Usage discipline
 
-1. **Idle = colorless.** Grey dot, grey text. Hue is a claim: ember = alive,
-   sage = resting, brick = broken.
-2. **States differ by alpha and motion, never by new hues:** idle `ink-3` →
-   paused `ember/55%` → running `ember` + the 6-breaths/min pulse.
+1. **Idle = colorless.** Grey dot, grey text. Hue is a claim: ember = active,
+   brick = broken.
+2. **Timer states differ by alpha and motion, never by new hues:** idle
+   `ink-3` → paused `ember/55%` → running `ember` + the 6-breaths/min pulse.
 3. **Escalation stays in-hue:** glow intensity climbs through ember steps;
    red never enters the ladder.
-4. **Ember and sage never carry meaning alone** (color-vision safety): every
-   colored signal is paired with text, position, or motion; the band's
-   sage-ghost vs ember-live blocks differ strongly in lightness and the log
-   repeats the data in text.
-5. **Circadian sanity:** the always-on hues are warm (ember) and dim (sage);
-   nothing in the app pushes cool blue light at the user in the evening.
+4. **Color never carries meaning alone:** every colored signal is paired with
+   text, position, or shape.
+5. **Circadian sanity:** the only colored voice currently used on-screen is
+   warm ember; nothing pushes cool blue light at the user in the evening.

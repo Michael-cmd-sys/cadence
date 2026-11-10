@@ -1,523 +1,320 @@
 import { Dynamic } from "@solidjs/web";
+import { For, Show, createMemo, createSignal } from "solid-js";
 import IconPause from "~icons/lucide/pause";
 import IconPlay from "~icons/lucide/play";
 import IconPlus from "~icons/lucide/plus";
 import IconStop from "~icons/lucide/square";
-import IconX from "~icons/lucide/x";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import { paths } from "../router";
+import ItemRow from "../components/ItemRow";
+import { archiveItem, completeTask, createItem, itemTimeTotals, listItems, listProjects, todaySessions } from "../tasks";
+import type { ItemRow as Item, ProjectRow, SessionRow } from "../tasks";
+import { clockFromEpoch } from "../tasks";
 import { createTimerStore, formatElapsed, humanDuration, timerView } from "../timer";
-import { archiveTask, clockFromEpoch, createTask, listTasks, todaySessions } from "../tasks";
-import type { SessionRow, TaskRow } from "../tasks";
 
-const dotFor = {
-  idle: "bg-ink-3",
-  running: "bg-accent",
-  paused: "bg-accent/55",
-} as const satisfies Record<keyof typeof timerView, string>;
-
-const iconFor = { play: IconPlay, pause: IconPause } as const;
-
-const stripBtn =
-  "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim disabled:cursor-default disabled:opacity-40";
-const stripPrimary = `${stripBtn} bg-accent text-on-accent enabled:hover:bg-accent-strong`;
-const stripGhost = `${stripBtn} text-ink-2 enabled:hover:bg-white/6 enabled:hover:text-ink`;
-
-const rowPlay =
-  "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-3 transition-colors duration-100 hover:bg-white/8 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim";
-
-const newTaskField =
-  "h-9 w-full rounded-lg border border-transparent bg-transparent pl-2.5 text-[13.5px] text-ink transition-colors duration-150 placeholder:text-ink-3 hover:border-line focus:border-accent-dim focus:bg-inset focus:outline-none";
-
-const label = "text-[11px] font-medium uppercase tracking-[0.08em] text-ink-3";
-const sectionLabel = `px-2 ${label}`;
+const field =
+  "h-10 min-w-0 flex-1 bg-transparent px-3 text-[13.5px] text-ink outline-none placeholder:text-ink-3";
+const quietButton =
+  "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium text-ink-2 transition-colors hover:bg-white/6 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim disabled:opacity-45";
+const primaryButton =
+  "inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[12px] font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim disabled:opacity-45";
+const eyebrow = "text-[10px] font-semibold uppercase tracking-[0.13em] text-ink-3";
 
 function Home() {
   const timer = createTimerStore();
-  const [tasks, setTasks] = createSignal<TaskRow[]>([]);
-  const [newName, setNewName] = createSignal("");
+  const [items, setItems] = createSignal<Item[]>([]);
+  const [projects, setProjects] = createSignal<ProjectRow[]>([]);
   const [sessions, setSessions] = createSignal<SessionRow[]>([]);
+  const [timeTotals, setTimeTotals] = createSignal<Map<number, number>>(new Map());
+  const [name, setName] = createSignal("");
+  const [projectId, setProjectId] = createSignal<number | null>(null);
+  const [showCompleted, setShowCompleted] = createSignal(false);
   const [error, setError] = createSignal("");
-  const [clock, setClock] = createSignal(Date.now() / 1000);
-  const [selectedId, setSelectedId] = createSignal<number | null>(null);
-  const [confirmingArchive, setConfirmingArchive] = createSignal(false);
-  let taskInput: HTMLInputElement | undefined;
+  let input: HTMLInputElement | undefined;
 
-  const selected = createMemo(
-    () => tasks().find((t) => t.id === selectedId()) ?? null,
+  const refresh = async () => {
+    try {
+      const [nextItems, nextProjects, nextSessions, nextTotals] = await Promise.all([
+        listItems(),
+        listProjects(),
+        todaySessions(),
+        itemTimeTotals(),
+      ]);
+      setItems(nextItems);
+      setProjects(nextProjects);
+      setSessions(nextSessions);
+      setTimeTotals(new Map(nextTotals.map((row) => [row.item_id, row.duration_secs])));
+    } catch (e) {
+      if ("__TAURI_INTERNALS__" in window) setError(String(e));
+    }
+  };
+  void refresh();
+
+  const tasks = createMemo(() => items().filter((item) => item.kind === "task"));
+  const openTasks = createMemo(() => tasks().filter((task) => !task.is_completed));
+  const completedTasks = createMemo(() => tasks().filter((task) => task.is_completed));
+  const todayTotals = createMemo(() => {
+    const result = new Map<number, number>();
+    for (const session of sessions()) {
+      const seconds = session.ended_at == null ? timer.elapsed() : session.duration_secs;
+      result.set(session.task_id, (result.get(session.task_id) ?? 0) + seconds);
+    }
+    return result;
+  });
+  const trackedTotals = createMemo(() => {
+    const result = new Map(timeTotals());
+    const activeId = timer.taskId();
+    if (activeId != null && timer.status() !== "idle") {
+      result.set(activeId, (result.get(activeId) ?? 0) + timer.elapsed());
+    }
+    return result;
+  });
+  const dayTotal = createMemo(() =>
+    [...todayTotals().values()].reduce((total, seconds) => total + seconds, 0),
   );
-
-  createEffect(
-    () => selectedId(),
-    () => {
-      setConfirmingArchive(false);
-    },
-  );
-
-  const selectedSessions = createMemo(() =>
-    selectedId() == null
-      ? []
-      : sessions().filter((s) => s.task_id === selectedId()),
-  );
-
-  {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setSelectedId(null);
-        return;
-      }
-      if (e.key !== "c" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const el = document.activeElement;
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
-        return;
-      taskInput?.focus();
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    onCleanup(() => window.removeEventListener("keydown", onKey));
-  }
-
-  {
-    const i = setInterval(() => setClock(Date.now() / 1000), 1000);
-    onCleanup(() => clearInterval(i));
-  }
+  const now = new Date();
+  const date = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
 
   const report = (e: unknown) => {
-    if ("__TAURI_INTERNALS__" in window) {
-      setError(String(e instanceof Error ? e.message : e));
-    }
+    if ("__TAURI_INTERNALS__" in window) setError(String(e instanceof Error ? e.message : e));
   };
 
-  const refreshTasks = async () => {
+  const addTask = async (event: Event) => {
+    event.preventDefault();
+    const value = name().trim();
+    if (!value) {
+      input?.focus();
+      return;
+    }
     try {
-      setTasks(await listTasks());
+      setError("");
+      await createItem(value, "task", projectId());
+      setName("");
+      await refresh();
+      input?.focus();
     } catch (e) {
       report(e);
     }
   };
 
-  const refreshSessions = async () => {
+  const startItem = async (itemId: number) => {
     try {
-      setSessions(await todaySessions());
+      setError("");
+      await timer.start(itemId);
+      await refresh();
     } catch (e) {
       report(e);
     }
   };
 
-  void refreshTasks();
-  void refreshSessions();
-
-  const addTask = async (e: Event) => {
-    e.preventDefault();
-    const name = newName();
-    if (!name.trim()) return;
+  const toggleComplete = async (itemId: number, completed: boolean) => {
     try {
-      setError("");
-      await createTask(name);
-      setNewName("");
-      await refreshTasks();
-    } catch (err) {
-      report(err);
+      await completeTask(itemId, completed);
+      await refresh();
+    } catch (e) {
+      report(e);
     }
   };
 
-  const startTask = async (taskId: number) => {
+  const archive = async (itemId: number) => {
     try {
-      setError("");
-      await timer.start(taskId);
-      await refreshSessions();
-    } catch (err) {
-      report(err);
+      await archiveItem(itemId);
+      await refresh();
+    } catch (e) {
+      report(e);
     }
   };
 
-  const onPrimary = () => {
+  const toggleTimer = () => {
     if (timer.status() === "running") void timer.pause();
     else void timer.start();
   };
 
-  const endSession = async () => {
+  const endTimer = async () => {
     try {
-      setError("");
       await timer.stop();
-      await refreshSessions();
-    } catch (err) {
-      report(err);
+      await refresh();
+    } catch (e) {
+      report(e);
     }
   };
 
-  const archiveSelected = async () => {
-    const t = selected();
-    if (!t) return;
-    try {
-      setError("");
-      await archiveTask(t.id);
-      setSelectedId(null);
-      await refreshTasks();
-      void refreshSessions();
-    } catch (err) {
-      report(err);
-    }
-  };
-
-  const view = () => timerView[timer.status()];
-
-  /* Today's per-task totals; the open session contributes its live elapsed. */
-  const totals = createMemo(() => {
-    const m = new Map<number, number>();
-    for (const s of sessions()) {
-      const secs = s.ended_at == null ? timer.elapsed() : s.duration_secs;
-      m.set(s.task_id, (m.get(s.task_id) ?? 0) + secs);
-    }
-    return m;
-  });
-
-  const dayTotal = createMemo(() =>
-    [...totals().values()].reduce((a, b) => a + b, 0),
-  );
-
-  const today = new Date().toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-
-  const band = createMemo(() => {
-    const rows = sessions();
-    if (rows.length === 0) return null;
-    const now = clock();
-    const start = Math.min(...rows.map((s) => s.started_at));
-    const end = Math.max(now, ...rows.map((s) => s.ended_at ?? now));
-    const span = Math.max(end - start, 900);
-    return { start, end, span, rows, now };
-  });
+  const primary = () => timerView[timer.status()];
 
   return (
-    <div class="flex min-h-full gap-8">
-      <div class="flex min-w-0 flex-1 flex-col">
-      <header class="flex items-baseline justify-between px-2">
-        <h1 class="text-[20px] font-semibold tracking-[-0.01em] text-ink">Today</h1>
-        <div class="flex items-baseline gap-5">
-          <a
-            href={paths.breathe}
-            class="text-[12.5px] font-medium text-ink-3 transition-colors duration-150 hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim"
-          >
-            Breathe
-          </a>
-          <p class="font-mono text-[11.5px] text-ink-3">{today}</p>
+    <section class="mx-auto max-w-6xl">
+      <header class="mb-7 flex items-end justify-between gap-6">
+        <div>
+          <p class="text-[12px] text-ink-3">{date}</p>
+          <h1 class="mt-1 text-[25px] font-semibold tracking-[-0.025em] text-ink">
+            {greeting}.
+          </h1>
+        </div>
+        <div class="text-right">
+          <p class={eyebrow}>Time you made for things</p>
+          <p class="mt-1 font-mono text-[24px] leading-none text-ink">{humanDuration(dayTotal())}</p>
         </div>
       </header>
 
-      <div class="mt-5 flex items-end justify-between border-b border-line px-2 pb-4">
-        <div>
-          <p class={label}>Focused today</p>
-          <p class="mt-1 font-mono text-[32px] leading-none font-medium tracking-[-0.03em] text-ink">
-            {humanDuration(dayTotal())}
-          </p>
-        </div>
-        <p class="pb-0.5 text-[12px] text-ink-3">
-          {sessions().length} {sessions().length === 1 ? "session" : "sessions"}
-        </p>
-      </div>
-
       <Show when={timer.status() !== "idle"}>
-        <div class="mt-5 flex items-center gap-4 rounded-xl border border-line bg-raised px-4 py-3">
-          <span
-            class={`size-2 shrink-0 rounded-full ${dotFor[timer.status()]} ${
-              timer.status() === "running" ? "breathe" : ""
-            }`}
-            aria-hidden="true"
-          />
-          <span class="min-w-0 flex-1 truncate text-[14.5px] font-medium text-ink" title={timer.taskName() ?? undefined}>
-            {timer.taskName()}
-          </span>
-          <span class="font-mono text-[40px] leading-none font-medium tracking-[-0.02em] whitespace-nowrap text-ink">
-            {timer.label()}
-          </span>
-          <span class="h-8 w-px shrink-0 bg-line" aria-hidden="true" />
-          <button class={stripPrimary} onClick={onPrimary}>
-            <Dynamic
-              component={iconFor[view().icon]}
-              width={14}
-              height={14}
-              class="fill-current"
-            />
-            {view().primary}
+        <section class="mb-7 flex min-h-16 items-center gap-4 border-y border-line bg-raised/55 px-4 py-2.5">
+          <span class={`size-2 shrink-0 rounded-full ${timer.status() === "running" ? "breathe bg-accent" : "bg-accent/55"}`} aria-hidden="true" />
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-[13px] font-medium text-ink">{timer.taskName()}</p>
+            <p class="mt-0.5 text-[11px] text-ink-3">{primary().label}</p>
+          </div>
+          <p class="font-mono text-[23px] leading-none text-ink">{timer.label()}</p>
+          <button class={primaryButton} onClick={toggleTimer}>
+            <Dynamic component={timer.status() === "running" ? IconPause : IconPlay} width={12} height={12} fill="currentColor" />
+            {primary().primary}
           </button>
-          <button class={stripGhost} onClick={() => void endSession()}>
-            <IconStop width={12} height={12} class="fill-current" />
-            End
+          <button class={quietButton} onClick={() => void endTimer()} aria-label="End session">
+            <IconStop width={12} height={12} fill="currentColor" />
+            Finish
           </button>
-        </div>
+        </section>
       </Show>
 
       <Show when={error()}>
-        <p class="mt-3 px-2 text-[12.5px] text-fault" role="alert">
-          {error()}
-        </p>
+        <p class="mb-4 text-[12px] text-fault" role="alert">{error()}</p>
       </Show>
 
-      <Show
-        when={tasks().length > 0 || sessions().length > 0}
-        fallback={
-          <section class="mt-8 flex flex-1 flex-col">
-            <h2 class={sectionLabel}>Tasks</h2>
-            <form class="mt-1 flex items-center gap-1 px-2" onSubmit={addTask}>
-              <IconPlus width={14} height={14} class="shrink-0 text-ink-3" />
-              <input
-                ref={taskInput}
-                class={newTaskField}
-                type="text"
-                value={newName()}
-                onInput={(e) => setNewName(e.currentTarget.value)}
-                placeholder="New task"
-                aria-label="New task name"
-              />
-            </form>
-            <div class="mt-5 border-l border-line-strong py-1 pl-3">
-              <p class="text-[13.5px] font-medium text-ink-2">A clear day, so far.</p>
-              <p class="mt-1 text-[13px] leading-relaxed text-ink-3">
-                Add one task above. Start it when you’re ready; Cadence will keep the time for you.
+      <div class="grid gap-10 lg:grid-cols-[minmax(0,1.08fr)_minmax(320px,0.92fr)]">
+        <section>
+          <div class="mb-3 flex items-baseline justify-between gap-4">
+            <div>
+              <h2 class="text-[15px] font-semibold text-ink">What needs doing?</h2>
+              <p class="mt-1 text-[12px] text-ink-3">One small next step is enough.</p>
+            </div>
+            <span class="font-mono text-[11px] text-ink-3">{openTasks().length} left</span>
+          </div>
+
+          <form class="mb-4 flex items-center gap-2 rounded-md border border-line bg-inset/70 px-1.5 focus-within:border-accent-dim" onSubmit={addTask}>
+            <IconPlus class="ml-1 shrink-0 text-ink-3" width={15} height={15} />
+            <input
+              ref={input}
+              class={field}
+              value={name()}
+              onInput={(event) => setName(event.currentTarget.value)}
+              placeholder="Add something you need to do"
+              aria-label="Task name"
+            />
+            <Show when={projects().length > 0}>
+              <select
+                class="h-8 max-w-36 border-l border-line bg-transparent px-2 text-[11px] text-ink-3 outline-none"
+                value={projectId() ?? ""}
+                onChange={(event) => setProjectId(event.currentTarget.value ? Number(event.currentTarget.value) : null)}
+                aria-label="Add to project"
+              >
+                <option value="">No project</option>
+                <For each={projects()}>{(project) => <option value={project.id}>{project.name}</option>}</For>
+              </select>
+            </Show>
+            <button class="mr-0.5 flex size-8 items-center justify-center rounded bg-white/6 text-ink-2 transition-colors hover:bg-accent hover:text-on-accent focus-visible:outline-2 focus-visible:outline-accent-dim" aria-label="Add task" title="Add task">
+              <IconPlus width={14} height={14} />
+            </button>
+          </form>
+
+          <Show when={openTasks().length > 0} fallback={
+            <div class="border-y border-line py-5">
+              <p class="text-[13px] font-medium text-ink-2">No tasks on your list yet.</p>
+              <p class="mt-1 max-w-[46ch] text-[12px] leading-relaxed text-ink-3">
+                Add one above. If it has a few steps, make a project for it. Start timing from the row when you begin, then pause or finish whenever you need to.
               </p>
             </div>
-          </section>
-        }
-      >
-        <div class="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-y-0">
-          <section class="flex flex-col">
-            <h2 class={sectionLabel}>Tasks</h2>
-            <form class="mt-1 flex items-center gap-1 px-2" onSubmit={addTask}>
-              <IconPlus width={14} height={14} class="shrink-0 text-ink-3" />
-              <input
-                ref={taskInput}
-                class={newTaskField}
-                type="text"
-                value={newName()}
-                onInput={(e) => setNewName(e.currentTarget.value)}
-                placeholder="New task"
-                aria-label="New task name"
-              />
-            </form>
-            <div class="mt-1 flex flex-col">
-              <For each={tasks()}>
-                {(t) => (
-                  <div
-                    class={`group flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 transition-colors duration-100 ${
-                      timer.taskId() === t.id && timer.status() === "running"
-                        ? "bg-accent/8 hover:bg-accent/12"
-                        : selectedId() === t.id
-                          ? "bg-raised hover:bg-white/6"
-                          : "hover:bg-raised"
-                    }`}
-                    onClick={() => setSelectedId(t.id)}
-                  >
-                    <button
-                      class={rowPlay}
-                      onClick={() => void startTask(t.id)}
-                      title={`Start “${t.name}”`}
-                      aria-label={`Start ${t.name}`}
-                    >
-                      <IconPlay width={14} height={14} class="fill-current" />
-                    </button>
-                    <span class="min-w-0 flex-1 truncate text-[14px] font-medium text-ink" title={t.name}>
-                      {t.name}
-                    </span>
-                    <Show when={timer.taskId() === t.id && timer.status() === "running"}>
-                      <span class="breathe size-1.5 rounded-full bg-accent" aria-hidden="true" />
-                    </Show>
-                    <span class="font-mono text-[13px] whitespace-nowrap text-ink-2">
-                      {humanDuration(totals().get(t.id) ?? 0)}
-                    </span>
-                  </div>
+          }>
+            <div class="border-t border-line">
+              <For each={openTasks()}>
+                {(item) => (
+                  <ItemRow
+                    item={item}
+                    seconds={trackedTotals().get(item.id) ?? 0}
+                    running={timer.taskId() === item.id && timer.status() === "running"}
+                    active={timer.taskId() === item.id && timer.status() !== "idle"}
+                    onStart={() => void startItem(item.id)}
+                    onComplete={(completed) => void toggleComplete(item.id, completed)}
+                    onArchive={() => void archive(item.id)}
+                    showProject
+                  />
                 )}
               </For>
-              <Show when={tasks().length === 0}>
-                <p class="px-2 py-3 text-[13px] text-ink-3">
-                  No active tasks — name one above.
-                </p>
-              </Show>
             </div>
-          </section>
+          </Show>
 
-          <section class="flex flex-col">
-            <h2 class={sectionLabel}>Sessions</h2>
-            <div class="mt-1 flex flex-col">
+          <Show when={completedTasks().length > 0}>
+            <button
+              class="mt-3 flex items-center gap-2 text-[11.5px] text-ink-3 transition-colors hover:text-ink-2"
+              onClick={() => setShowCompleted(!showCompleted())}
+              aria-expanded={showCompleted()}
+            >
+              <span class="font-mono">{completedTasks().length}</span>
+              {showCompleted() ? "Hide finished tasks" : "See finished tasks"}
+            </button>
+            <Show when={showCompleted()}>
+              <div class="mt-2 border-t border-line">
+                <For each={completedTasks()}>
+                  {(item) => (
+                    <ItemRow
+                      item={item}
+                      seconds={trackedTotals().get(item.id) ?? 0}
+                      running={false}
+                      active={timer.taskId() === item.id && timer.status() !== "idle"}
+                      onStart={() => void startItem(item.id)}
+                      onComplete={(completed) => void toggleComplete(item.id, completed)}
+                      onArchive={() => void archive(item.id)}
+                      showProject
+                    />
+                  )}
+                </For>
+              </div>
+            </Show>
+          </Show>
+        </section>
+
+        <section>
+          <div class="mb-3 flex items-baseline justify-between gap-4">
+            <div>
+              <h2 class="text-[15px] font-semibold text-ink">Where your time went</h2>
+              <p class="mt-1 text-[12px] text-ink-3">A simple record of today.</p>
+            </div>
+            <span class="font-mono text-[11px] text-ink-3">{sessions().length} {sessions().length === 1 ? "entry" : "entries"}</span>
+          </div>
+
+          <Show when={sessions().length > 0} fallback={
+            <div class="border-y border-line py-5">
+              <p class="text-[13px] font-medium text-ink-2">No time logged today.</p>
+              <p class="mt-1 max-w-[42ch] text-[12px] leading-relaxed text-ink-3">
+                Press play beside a task when you start. Cadence will add each session here and keep the timer in the pill.
+              </p>
+            </div>
+          }>
+            <div class="border-t border-line">
               <For each={sessions()}>
-                {(s) => {
-                  const liveRow = s.ended_at == null && timer.status() !== "idle";
+                {(session) => {
+                  const live = session.ended_at == null && timer.status() !== "idle";
+                  const elapsed = () => live ? timer.elapsed() : session.duration_secs;
                   return (
-                    <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-4 rounded-lg px-2 py-2.5 transition-colors duration-100 hover:bg-raised">
-                      <span class="truncate text-[14px] font-medium text-ink" title={s.task_name}>
-                        {s.task_name}
-                      </span>
-                      <span class="font-mono text-[12.5px] whitespace-nowrap text-ink-3">
-                        {clockFromEpoch(s.started_at)}
-                        {s.ended_at != null ? ` – ${clockFromEpoch(s.ended_at)}` : " –"}
-                      </span>
-                      <span
-                        class={`min-w-16 text-right font-mono text-[13px] font-medium ${
-                          liveRow ? "text-accent" : "text-ink-2"
-                        }`}
-                      >
-                        {liveRow ? timer.label() : formatElapsed(s.duration_secs)}
+                    <div class="grid min-h-12 grid-cols-[54px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-1">
+                      <span class="font-mono text-[10.5px] text-ink-3">{clockFromEpoch(session.started_at)}</span>
+                      <div class="min-w-0">
+                        <p class="truncate text-[12.5px] font-medium text-ink">{session.task_name}</p>
+                        <p class="truncate text-[10.5px] text-ink-3">
+                          {session.kind === "activity" ? "Activity" : session.project_name ?? "Personal task"}
+                          {session.ended_at == null ? " · in progress" : ""}
+                        </p>
+                      </div>
+                      <span class={`font-mono text-[11.5px] ${live ? "text-accent" : "text-ink-2"}`}>
+                        {formatElapsed(elapsed())}
                       </span>
                     </div>
                   );
                 }}
               </For>
-              <Show when={sessions().length === 0}>
-                <p class="px-2 py-6 text-center text-[13px] text-ink-3">
-                  Nothing logged yet — press play on a task and the day writes
-                  itself here.
-                </p>
-              </Show>
             </div>
-          </section>
-        </div>
-      </Show>
-
-      <Show when={band()}>
-        {(b) => (
-          <section class="mt-8" aria-hidden="true">
-            <div class="relative h-9 rounded-lg bg-inset">
-              <For each={b().rows}>
-                {(s) => {
-                  const from = ((s.started_at - b().start) / b().span) * 100;
-                  const to =
-                    (((s.ended_at ?? b().now) - b().start) / b().span) * 100;
-                  const width = Math.max(0.8, to - from);
-                  return (
-                    <span
-                      class={`absolute inset-y-0 overflow-hidden rounded-md ${
-                        s.ended_at == null ? "bg-accent" : "bg-sage/28"
-                      }`}
-                      style={{
-                        left: `${from}%`,
-                        width: `calc(${width}% - 2px)`,
-                      }}
-                      title={`${s.task_name} · ${formatElapsed(s.duration_secs)}`}
-                    >
-                      <span
-                        class={`absolute inset-y-0 left-2 flex items-center whitespace-nowrap text-[11px] font-medium ${
-                          s.ended_at == null ? "text-on-accent" : "text-ink-2"
-                        }`}
-                      >
-                        {s.task_name}
-                      </span>
-                      <Show when={s.ended_at == null}>
-                        <span class="breathe absolute top-1/2 -right-[3px] size-1.5 -translate-y-1/2 rounded-full bg-accent" />
-                      </Show>
-                    </span>
-                  );
-                }}
-              </For>
-            </div>
-            <div class="mt-2 flex justify-between px-1 font-mono text-[11px] text-ink-3">
-              <span>{clockFromEpoch(b().start)}</span>
-              <span>now</span>
-            </div>
-          </section>
-        )}
-      </Show>
-
+          </Show>
+          <p class="mt-3 text-right font-mono text-[12px] text-ink-2">{humanDuration(dayTotal())} today</p>
+        </section>
       </div>
-
-      <Show when={selected()}>
-        {(t) => (
-          <aside class="hidden w-[340px] shrink-0 border-l border-line p-6 lg:block">
-            <div class="flex items-start justify-between gap-3">
-              <h2 class="min-w-0 truncate text-[15px] font-semibold text-ink" title={t().name}>
-                {t().name}
-              </h2>
-              <button
-                class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-3 transition-colors duration-100 hover:bg-white/8 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim"
-                onClick={() => setSelectedId(null)}
-                aria-label="Close details"
-              >
-                <IconX width={14} height={14} />
-              </button>
-            </div>
-
-            <p class="mt-7 font-mono text-[32px] leading-none font-medium tracking-[-0.02em] text-ink">
-              {humanDuration(totals().get(t().id) ?? 0)}
-            </p>
-            <p class={`mt-1.5 ${label}`}>Focused today</p>
-
-            <Show
-              when={
-                timer.taskId() === t().id && timer.status() !== "idle"
-              }
-              fallback={
-                <button
-                  class={`${stripPrimary} mt-6`}
-                  onClick={() => void startTask(t().id)}
-                >
-                  <IconPlay width={13} height={13} class="fill-current" />
-                  Start
-                </button>
-              }
-            >
-              <p class="mt-6 font-mono text-[13px] font-medium text-accent">
-                On the clock — {timer.label()}
-              </p>
-            </Show>
-
-            <Show
-              when={
-                !(timer.taskId() === t().id && timer.status() !== "idle")
-              }
-            >
-              <button
-                class={`${stripGhost} mt-6 ${confirmingArchive() ? "text-fault" : ""}`}
-                onClick={() => {
-                  if (!confirmingArchive()) {
-                    setConfirmingArchive(true);
-                    return;
-                  }
-                  void archiveSelected();
-                }}
-              >
-                {confirmingArchive() ? "Confirm archive?" : "Archive"}
-              </button>
-            </Show>
-
-            <div class="mt-7 border-t border-line pt-5">
-              <h3 class={label}>Today's sessions</h3>
-              <div class="mt-1 flex flex-col">
-                <For each={selectedSessions()}>
-                  {(s) => {
-                    const liveRow =
-                      s.ended_at == null && timer.status() !== "idle";
-                    return (
-                      <div class="flex items-baseline justify-between gap-3 py-1.5">
-                        <span class="font-mono text-[12px] whitespace-nowrap text-ink-3">
-                          {clockFromEpoch(s.started_at)}
-                          {s.ended_at != null
-                            ? ` – ${clockFromEpoch(s.ended_at)}`
-                            : " –"}
-                        </span>
-                        <span
-                          class={`font-mono text-[12.5px] font-medium whitespace-nowrap ${
-                            liveRow ? "text-accent" : "text-ink-2"
-                          }`}
-                        >
-                          {liveRow ? timer.label() : formatElapsed(s.duration_secs)}
-                        </span>
-                      </div>
-                    );
-                  }}
-                </For>
-                <Show when={selectedSessions().length === 0}>
-                  <p class="py-3 text-[13px] text-ink-3">
-                    No sessions yet today.
-                  </p>
-                </Show>
-              </div>
-            </div>
-          </aside>
-        )}
-      </Show>
-    </div>
+    </section>
   );
 }
 

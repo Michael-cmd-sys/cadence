@@ -108,12 +108,21 @@ async fn timer_stop_impl(
 
 async fn create_session(db: &Db, task_id: i64) -> Result<(i64, String), String> {
     let mut conn = db.acquire().await.map_err(|e| format!("db: {e}"))?;
-    let row = sqlx::query("SELECT name FROM tasks WHERE id = ?1")
+    let row = sqlx::query("SELECT name, kind, is_archived, is_completed FROM tasks WHERE id = ?1")
         .bind(task_id)
         .fetch_one(&mut *conn)
         .await
         .map_err(|e| format!("task {task_id} not found: {e}"))?;
     let name: String = row.get("name");
+    let kind: String = row.get("kind");
+    let is_archived: i64 = row.get("is_archived");
+    let is_completed: i64 = row.get("is_completed");
+    if is_archived != 0 {
+        return Err("That item has been archived.".into());
+    }
+    if kind == "task" && is_completed != 0 {
+        return Err("That task is already complete.".into());
+    }
 
     let now = chrono::Utc::now().timestamp();
     let result = sqlx::query(
@@ -144,8 +153,27 @@ async fn finalize_session(db: &Db, session_id: i64, worked_secs: u64) -> Result<
 struct TaskRow {
     id: i64,
     name: String,
+    kind: String,
+    project_id: Option<i64>,
+    project_name: Option<String>,
+    is_archived: bool,
+    is_completed: bool,
+    created_at: i64,
+}
+
+#[derive(Debug, serde::Serialize)]
+struct ProjectRow {
+    id: i64,
+    name: String,
     is_archived: bool,
     created_at: i64,
+}
+
+#[derive(Debug, serde::Serialize)]
+struct ItemTimeTotal {
+    item_id: i64,
+    duration_secs: i64,
+    session_count: i64,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -153,6 +181,9 @@ struct SessionRow {
     id: i64,
     task_id: i64,
     task_name: String,
+    kind: String,
+    project_id: Option<i64>,
+    project_name: Option<String>,
     started_at: i64,
     ended_at: Option<i64>,
     duration_secs: i64,
@@ -188,49 +219,175 @@ async fn timer_stop(
 }
 
 #[tauri::command]
-async fn task_create(db: State<'_, Db>, name: String) -> Result<TaskRow, String> {
+async fn item_create(
+    db: State<'_, Db>,
+    name: String,
+    kind: String,
+    project_id: Option<i64>,
+) -> Result<TaskRow, String> {
     let name = name.trim().to_string();
     if name.is_empty() {
-        return Err("Task name cannot be empty.".into());
+        return Err("Give it a name first.".into());
     }
     if name.len() > 200 {
-        return Err("Task name too long (max 200 chars).".into());
+        return Err("Names can be up to 200 characters.".into());
+    }
+    if kind != "task" && kind != "activity" {
+        return Err("Choose a task or activity.".into());
+    }
+    if let Some(id) = project_id {
+        let active: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM projects WHERE id = ?1 AND is_archived = 0",
+        )
+        .bind(id)
+        .fetch_optional(db.inner())
+        .await
+        .map_err(|e| format!("find project: {e}"))?;
+        if active.is_none() {
+            return Err("That project is no longer available.".into());
+        }
     }
     let now = chrono::Utc::now().timestamp();
-    sqlx::query("INSERT INTO tasks (name, is_archived, created_at) VALUES (?1, 0, ?2)")
+    let result = sqlx::query(
+        "INSERT INTO tasks (name, kind, project_id, is_archived, is_completed, created_at) \
+         VALUES (?1, ?2, ?3, 0, 0, ?4)",
+    )
         .bind(&name)
+        .bind(&kind)
+        .bind(project_id)
         .bind(now)
         .execute(db.inner())
         .await
-        .map_err(|e| format!("insert task: {e}"))?;
-    let (id, name, is_archived, created_at) = sqlx::query_as::<_, (i64, String, i64, i64)>(
-        "SELECT id, name, is_archived, created_at \
-             FROM tasks WHERE lower(name) = lower(?1)",
-    )
-    .bind(&name)
-    .fetch_one(db.inner())
-    .await
-    .map_err(|e| format!("select task: {e}"))?;
+        .map_err(|e| {
+            if e.to_string().contains("UNIQUE constraint failed") {
+                "An item with that name already exists here.".to_string()
+            } else {
+                format!("save item: {e}")
+            }
+        })?;
     Ok(TaskRow {
-        id,
+        id: result.last_insert_rowid(),
         name,
-        is_archived: is_archived != 0,
-        created_at,
+        kind,
+        project_id,
+        project_name: None,
+        is_archived: false,
+        is_completed: false,
+        created_at: now,
     })
 }
 
 #[tauri::command]
-async fn task_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
-    let rows = sqlx::query_as::<_, (i64, String, i64, i64)>(
-        "SELECT id, name, is_archived, created_at \
-         FROM tasks WHERE is_archived = 0 ORDER BY created_at DESC",
+async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
+    let rows = sqlx::query_as::<_, (i64, String, String, Option<i64>, Option<String>, i64, i64, i64)>(
+        "SELECT t.id, t.name, t.kind, t.project_id, p.name, t.is_archived, \
+                t.is_completed, t.created_at \
+         FROM tasks t LEFT JOIN projects p ON p.id = t.project_id \
+         WHERE t.is_archived = 0 \
+         ORDER BY t.is_completed, t.created_at DESC",
     )
     .fetch_all(db.inner())
     .await
     .map_err(|e| format!("load tasks: {e}"))?;
     Ok(rows
         .into_iter()
-        .map(|(id, name, is_archived, created_at)| TaskRow {
+        .map(|(id, name, kind, project_id, project_name, is_archived, is_completed, created_at)| TaskRow {
+            id,
+            name,
+            kind,
+            project_id,
+            project_name,
+            is_archived: is_archived != 0,
+            is_completed: is_completed != 0,
+            created_at,
+        })
+        .collect())
+}
+
+#[tauri::command]
+async fn item_archive(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    sqlx::query("UPDATE tasks SET is_archived = 1 WHERE id = ?1")
+        .bind(id)
+        .execute(db.inner())
+        .await
+        .map_err(|e| format!("archive task: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn item_complete(db: State<'_, Db>, id: i64, completed: bool) -> Result<(), String> {
+    sqlx::query("UPDATE tasks SET is_completed = ?1 WHERE id = ?2 AND kind = 'task'")
+        .bind(completed)
+        .bind(id)
+        .execute(db.inner())
+        .await
+        .map_err(|e| format!("update task: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn item_time_totals(db: State<'_, Db>) -> Result<Vec<ItemTimeTotal>, String> {
+    let rows = sqlx::query_as::<_, (i64, i64, i64)>(
+        "SELECT task_id, COALESCE(SUM(duration_secs), 0), COUNT(*) \
+         FROM sessions GROUP BY task_id",
+    )
+    .fetch_all(db.inner())
+    .await
+    .map_err(|e| format!("load item time totals: {e}"))?;
+    Ok(rows
+        .into_iter()
+        .map(|(item_id, duration_secs, session_count)| ItemTimeTotal {
+            item_id,
+            duration_secs,
+            session_count,
+        })
+        .collect())
+}
+
+#[tauri::command]
+async fn project_create(db: State<'_, Db>, name: String) -> Result<ProjectRow, String> {
+    let name = name.trim().to_string();
+    if name.is_empty() {
+        return Err("Give your project a name first.".into());
+    }
+    if name.len() > 200 {
+        return Err("Project names can be up to 200 characters.".into());
+    }
+    let now = chrono::Utc::now().timestamp();
+    let result = sqlx::query(
+        "INSERT INTO projects (name, is_archived, created_at) VALUES (?1, 0, ?2)",
+    )
+    .bind(&name)
+    .bind(now)
+    .execute(db.inner())
+    .await
+    .map_err(|e| {
+        if e.to_string().contains("UNIQUE constraint failed") {
+            "A project with that name already exists.".to_string()
+        } else {
+            format!("save project: {e}")
+        }
+    })?;
+    Ok(ProjectRow {
+        id: result.last_insert_rowid(),
+        name,
+        is_archived: false,
+        created_at: now,
+    })
+}
+
+#[tauri::command]
+async fn project_list(db: State<'_, Db>) -> Result<Vec<ProjectRow>, String> {
+    let rows = sqlx::query_as::<_, (i64, String, i64, i64)>(
+        "SELECT id, name, is_archived, created_at FROM projects \
+         WHERE is_archived = 0 ORDER BY created_at DESC",
+    )
+    .fetch_all(db.inner())
+    .await
+    .map_err(|e| format!("load projects: {e}"))?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, name, is_archived, created_at)| ProjectRow {
             id,
             name,
             is_archived: is_archived != 0,
@@ -240,12 +397,12 @@ async fn task_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
 }
 
 #[tauri::command]
-async fn task_archive(db: State<'_, Db>, id: i64) -> Result<(), String> {
-    sqlx::query("UPDATE tasks SET is_archived = 1 WHERE id = ?1")
+async fn project_archive(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    sqlx::query("UPDATE projects SET is_archived = 1 WHERE id = ?1")
         .bind(id)
         .execute(db.inner())
         .await
-        .map_err(|e| format!("archive task: {e}"))?;
+        .map_err(|e| format!("archive project: {e}"))?;
     Ok(())
 }
 
@@ -263,10 +420,14 @@ async fn sessions_today(db: State<'_, Db>) -> Result<Vec<SessionRow>, String> {
             .map(|dt| dt.timestamp())
             .unwrap_or_else(|| now.timestamp() - 86_400)
     };
-    let rows = sqlx::query_as::<_, (i64, i64, String, i64, Option<i64>, i64)>(
-        "SELECT s.id, s.task_id, t.name AS task_name, \
+    let rows = sqlx::query_as::<
+        _,
+        (i64, i64, String, String, Option<i64>, Option<String>, i64, Option<i64>, i64),
+    >(
+        "SELECT s.id, s.task_id, t.name AS task_name, t.kind, t.project_id, p.name, \
                 s.started_at, s.ended_at, s.duration_secs \
          FROM sessions s JOIN tasks t ON t.id = s.task_id \
+         LEFT JOIN projects p ON p.id = t.project_id \
          WHERE s.started_at >= ?1 \
          ORDER BY s.started_at DESC",
     )
@@ -277,10 +438,13 @@ async fn sessions_today(db: State<'_, Db>) -> Result<Vec<SessionRow>, String> {
     Ok(rows
         .into_iter()
         .map(
-            |(id, task_id, task_name, started_at, ended_at, duration_secs)| SessionRow {
+            |(id, task_id, task_name, kind, project_id, project_name, started_at, ended_at, duration_secs)| SessionRow {
                 id,
                 task_id,
                 task_name,
+                kind,
+                project_id,
+                project_name,
                 started_at,
                 ended_at,
                 duration_secs,
@@ -478,9 +642,14 @@ pub fn run() {
             timer_start,
             timer_pause,
             timer_stop,
-            task_create,
-            task_list,
-            task_archive,
+            item_create,
+            item_list,
+            item_archive,
+            item_complete,
+            item_time_totals,
+            project_create,
+            project_list,
+            project_archive,
             sessions_today
         ])
         .run(tauri::generate_context!())

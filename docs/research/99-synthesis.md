@@ -93,6 +93,23 @@ see index in `README.md` and the theme files.
   Wayland/X11 support for the pill before deciding whether a broader migration
   has value.
 
+## K. Everyday plans → light structure, repeated activities, honest time
+
+- **Mark 2005 and 2008:** work is fragmented, and interruptions can add stress
+  even when people still finish tasks.
+- **Leroy 2009:** unfinished tasks can leave attention residue when people
+  switch contexts.
+- **Design inference:** make capture quick, let projects hold optional groups
+  of actionable tasks, and give completion a clear, low-pressure signal. Do
+  not require priorities, deadlines, or a prescribed workday to use the timer.
+- **Product decision:** activities are reusable time labels for things people
+  return to, including routines and personal categories such as reading, walks,
+  cooking, or connection. Repeated sessions form their history; no streak or
+  missed-day framing is needed.
+- **Copy decision:** describe the next useful action in empty states, keep
+  sessions optional, and use neutral language about time. Never imply that a
+  quiet day or an unfinished list is a personal failure.
+
 ---
 
 ## Open questions for the next session (partner to answer or veto)

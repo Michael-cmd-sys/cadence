@@ -15,46 +15,44 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
 ## [Unreleased]
 
 ### Added
-- Desktop app shell: full-height sidebar (Today / Breathe / Settings) with a
+- Projects group related tasks, while reusable activities (such as reading,
+  walks, or cooking) collect repeated time sessions without turning them into
+  streaks or obligations.
+- Tasks can be marked complete, and sessions retain their project or activity
+  context in the day log.
+- Desktop app shell: full-height sidebar (Today / Projects / Activities / Settings) with a
   scrolling content pane — the window behaves like an app, not a web page.
-- Home rebuilt as a task list: per-task rows with today's live totals and
-  quick-start play, a live-session strip (FSM-labeled Pause/Resume, End),
-  the timeline band, and the session log — a todo app with a clock, in
-  Linear/Rize language.
-- Designed empty states: fresh install shows one quiet centered moment with
-  the single next action; "tasks but nothing logged yet" gets its own.
+- Today combines quick task capture, optional project assignment, completion,
+  one-step timer controls, cumulative task time, and a chronological log for
+  the current day.
+- Projects collect related tasks and show their combined tracked time.
+- Activities are reusable time labels for routines or personal categories;
+  repeated sessions build a history without streaks or missed-day pressure.
 - Breathe page: a one-minute paced-breathing ritual (4s in, 6s out, six
   cycles) driven by a small frontend state machine.
 - Icons from the Lucide library (https://lucide.dev, ISC) delivered through
   `unplugin-icons` as build-time Solid components for navigation and
   transport controls; no glyph stand-ins.
-- One illustration, exactly where it earns its place: the fresh-install
-  empty state carries unDraw's blank-canvas scene (the day, unwritten),
-  recolored to the Cadence palette (paper canvas, steel easel, sage voice);
-  sourced from the free-SVG-illustrations list, permissive license.
 
 ### Changed
+- Today, Projects, Activities, and Settings now use plain-language guidance
+  aimed at personal routines and everyday plans. Empty states explain a useful
+  next step in place.
+- The shared accent now uses Cadence's documented warm amber palette.
 - The sidebar active item now updates reactively when the route changes.
 - The pill no longer shows an assumed 25-minute progress target; its visual
   state reflects only the running timer and its controls.
 - Starting a different task during an active session now surfaces the existing
   stop-before-switch instruction instead of silently leaving the old task
   running.
-- Home uses the desktop window instead of one skinny column: Tasks and
-  Sessions sit side by side (3:2) at desktop widths, stacking in narrow
-  windows, with the timeline band spanning the full width beneath; the
-  Breathe orb scales with the viewport (52vh, clamp-capped) so the
-  instrument owns its page.
-- Hierarchy by scale, per Refactoring UI: 20px page title, 40px live timer in
-  the running strip (the app's "big honest numbers"), taller rows and
-  controls, uppercase section labels, a thicker timeline band, and the
-  fresh-install empty state centered in the pane instead of floating at the
-  top.
-- One color recipe on every surface: sage demoted to a data voice (completed
-  ghosts in the timeline band); the Breathe page now wears the shared
-  neutral+ember palette — its orb is a raised neutral instrument that takes
-  the ember hairline and glow when engaged, and Begin uses the standard
-  ember primary. Decorative wordmark dot removed.
+- Today, Projects, Activities, and Settings use one shared dark shell. The
+  main screens favor direct lists, clear next steps, and context beside time
+  totals instead of dashboard cards.
+- The breathing guide keeps its start control visible at the default window
+  size, beside a paced orb, so the exercise begins without scrolling.
+- One color recipe on every surface: neutral ground and warm amber for active
+  time and primary controls. The breathing guide keeps the same recipe, with
+  its neutral orb taking the amber hairline and glow only while in use.
 - Visual identity rebuilt on its stated DNA: dark-first with Linear's
   discipline (hairline borders, weight-over-size hierarchy, quiet greys) and
   Rize's warmth (one living amber accent, big honest numbers).
@@ -62,12 +60,9 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
   `unplugin-icons` (`~icons/lucide/*`): components are generated at build
   time and compiled by our own Solid 2 transform, avoiding `lucide-solid`'s
   hard coupling to the Solid 1 runtime (`splitProps` no longer exists).
-- Palette derived from research and vision science, not imitation: two
-  colored voices on neutral ground — ember `#d68d2e` (engaged: running,
-  primary control, live block; warm/earthy, comfortable for dark-mode detail,
-  periphery-safe) and sage `#5b8a6f` (restorative: breathe, done; nature hue
-  per attention-restoration evidence, desaturated per dark-theme guidance) —
-  with fault `#d4573f` for errors only. Full derivation in
+- Palette derived from research and vision science, not imitation: warm ember
+  `#d68d2e` for engaged states and `#d4573f` for errors only, on neutral
+  ground. Full derivation in
   `docs/design/palette.md`; WCAG ratios documented in `src/theme.css`.
 - Type: Overpass (Highway Gothic signage lineage — made to be read at a
   glance) for UI; Overpass Mono for every number the clock touches. Design

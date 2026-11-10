@@ -5,11 +5,10 @@
  *   ink      #f0f1f3  on canvas 17.3:1   (body text)
  *   ink-2    #8a8f98  on canvas  6.0:1   (secondary text)
  *   ink-3    #737a83  on canvas  4.5:1   (tertiary text/meta)
- *   accent   #7a83ee  on canvas  5.9:1   (the engaged voice: running state,
+ *   accent   #d68d2e  on canvas  7.2:1   (the engaged voice: running state,
  *                                       primary control, live timeline block;
- *                                       indigo register of the reference apps,
- *                                       contrast-forced lighter than theirs)
- *   on-accent #0d0e18 on accent  5.8:1   (labels on the accent ground)
+ *                                       warm and quiet at the edge of attention)
+ *   on-accent #1a1206 on accent  6.8:1   (labels on the accent ground)
  *   sage     #5b8a6f  on canvas  5.0:1   (data voice: done ghosts only;
  *                                       on-sage ink #0e1512 → 4.7:1)
  *   fault    #d4573f  on canvas  4.9:1   (errors only)
@@ -28,10 +27,10 @@
   --color-ink: #f0f1f3;
   --color-ink-2: #8a8f98;
   --color-ink-3: #737a83;
-  --color-accent: #7a83ee;
-  --color-accent-strong: #6e77e8;
-  --color-accent-dim: rgb(122 131 238 / 0.35);
-  --color-on-accent: #0d0e18;
+  --color-accent: #d68d2e;
+  --color-accent-strong: #c07e23;
+  --color-accent-dim: rgb(214 141 46 / 0.35);
+  --color-on-accent: #1a1206;
   --color-sage: #5b8a6f;
   --color-sage-strong: #4f7d62;
   --color-sage-dim: rgb(91 138 111 / 0.35);
@@ -56,7 +55,7 @@
   }
 
   ::selection {
-    background: rgb(122 131 238 / 0.25);
+    background: rgb(214 141 46 / 0.25);
   }
 
   * {
