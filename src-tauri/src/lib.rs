@@ -36,6 +36,10 @@ async fn timer_start_impl(
     let target = {
         let g = inner.lock().unwrap();
         if g.is_running() {
+            if let Some(id) = task_id
+                && g.open_task_id() != Some(id) {
+                    return Err("Stop the current session before switching tasks.".into());
+                }
             return Ok(g.snapshot(Instant::now()));
         }
         match task_id {

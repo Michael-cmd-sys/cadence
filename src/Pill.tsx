@@ -17,7 +17,6 @@ import "./pill.css";
 /* Dynamic island: click-through capsule idle, opens on hover or whenever
    the timer state changes; closes when the cursor leaves. */
 
-const FOCUS_LENGTH_SECS = 25 * 60;
 const PILL_HEIGHT = 56;
 const LEAVE_LAG_MS = 140;
 const ATTENTION_MS = 2200;
@@ -100,10 +99,6 @@ export default function Pill() {
   };
 
   const view = createMemo(() => timerView[timer.status()]);
-  const progress = createMemo(() =>
-    Math.min(1, timer.elapsed() / FOCUS_LENGTH_SECS),
-  );
-
   const primary = () => {
     if (timer.status() === "running") void timer.pause();
     else void timer.start();
@@ -193,17 +188,6 @@ export default function Pill() {
         </Show>
       </span>
 
-      <span
-        class={`absolute right-3.5 left-3.5 bottom-1.25 h-0.5 overflow-hidden rounded-full bg-white/10 ${
-          expanded() ? "opacity-100" : "opacity-0"
-        } transition-opacity duration-300 ${EASE} motion-reduce:transition-none`}
-        aria-hidden="true"
-      >
-        <span
-          class="block h-full rounded-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
-          style={{ width: `${Math.round(progress() * 100)}%` }}
-        />
-      </span>
     </div>
   );
 }

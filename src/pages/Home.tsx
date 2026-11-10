@@ -251,6 +251,12 @@ function Home() {
         </div>
       </Show>
 
+      <Show when={error()}>
+        <p class="mt-3 px-2 text-[12.5px] text-fault" role="alert">
+          {error()}
+        </p>
+      </Show>
+
       <Show
         when={tasks().length > 0 || sessions().length > 0}
         fallback={
@@ -414,9 +420,6 @@ function Home() {
         )}
       </Show>
 
-      <Show when={error()}>
-        <p class="mt-3 px-2 text-[12.5px] text-fault">{error()}</p>
-      </Show>
       </div>
 
       <Show when={selected()}>

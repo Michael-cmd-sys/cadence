@@ -34,6 +34,11 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
   sourced from the free-SVG-illustrations list, permissive license.
 
 ### Changed
+- The pill no longer shows an assumed 25-minute progress target; its visual
+  state reflects only the running timer and its controls.
+- Starting a different task during an active session now surfaces the existing
+  stop-before-switch instruction instead of silently leaving the old task
+  running.
 - Home uses the desktop window instead of one skinny column: Tasks and
   Sessions sit side by side (3:2) at desktop widths, stacking in narrow
   windows, with the timeline band spanning the full width beneath; the
