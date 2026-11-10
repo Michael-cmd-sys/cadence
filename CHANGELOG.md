@@ -12,6 +12,35 @@ commit messages. Every release is tagged on git as `vX.Y.Z` (annotated).
 Version source of truth: `src-tauri/Cargo.toml` — synced into
 `package.json` / `tauri.conf.json` via `scripts/sync-version.sh`.
 
+## [0.3.0](https://github.com/Michael-cmd-sys/cadence/compare/cadence-v0.2.0...cadence-v0.3.0) (2026-11-10)
+
+
+### Features
+
+* **app:** support everyday projects and activities ([12ee4c4](https://github.com/Michael-cmd-sys/cadence/commit/12ee4c480351cf54192884e95bbf614653b29b83))
+* **app:** theme token rebuild, timer FSM extraction, Breathe page ([604a5d7](https://github.com/Michael-cmd-sys/cadence/commit/604a5d723f9f314eaf8166c2efd370296a6192fe))
+* **home:** foreground daily focus total ([5400e49](https://github.com/Michael-cmd-sys/cadence/commit/5400e4993063356016c30a65178f5413a388f578))
+* **pill:** dynamic island ([0382b95](https://github.com/Michael-cmd-sys/cadence/commit/0382b95a2cb57d9d58ea60275f47cf3d155b8605))
+* **projects:** add subtasks and persistent live tracking ([119744b](https://github.com/Michael-cmd-sys/cadence/commit/119744b255a66a321b376292f6ac36f6ad98914c))
+* **reminders:** add gentle task break prompts ([2f6f1d1](https://github.com/Michael-cmd-sys/cadence/commit/2f6f1d17d7010c0393e80ffea7369688899a005b))
+* **tasks:** wire up task archiving; drop dead timer_reset ([f61f3c0](https://github.com/Michael-cmd-sys/cadence/commit/f61f3c033ea832af7301946992913ed8e683a825))
+* **timer:** task-attached sessions with SQLite persistence ([749c330](https://github.com/Michael-cmd-sys/cadence/commit/749c330cd75b2380d9c33ca98945d76df9c42518))
+* **ui:** expand Cadence workspace and focus flows ([a33ea59](https://github.com/Michael-cmd-sys/cadence/commit/a33ea59caa7710769018a9615d35924393ad5e03))
+
+
+### Bug Fixes
+
+* **integration:** harden project archive and timer wiring ([dc32d81](https://github.com/Michael-cmd-sys/cadence/commit/dc32d81ec494b06a69e5a3d1212ceb203f7334d8))
+* **settings:** read app version from package manifest ([b7d2b16](https://github.com/Michael-cmd-sys/cadence/commit/b7d2b166c4c0aed2b8dbf1eb6b1eebc3f48f2da0))
+* **timer:** surface blocked task switches ([e0cf3e6](https://github.com/Michael-cmd-sys/cadence/commit/e0cf3e6ff23a1c70ac9f5d5c718d76270c88754d))
+* **ui:** replace mismatched empty-state artwork ([d073cdc](https://github.com/Michael-cmd-sys/cadence/commit/d073cdcfea25606867e13ec2563f249a843c4f4d))
+* **ui:** track active navigation route ([9e60c48](https://github.com/Michael-cmd-sys/cadence/commit/9e60c4845eb0808ea86753fcc7c96df35108208f))
+
+
+### Documentation
+
+* defer GPUI evaluation until prototype baseline ([69acd9f](https://github.com/Michael-cmd-sys/cadence/commit/69acd9f91f7c12262d0d0254beb34cb9ae618579))
+
 ## [Unreleased]
 
 ### Added

@@ -1,6 +1,6 @@
 [package]
 name = "cadence"
-version = "0.2.0"
+version = "0.3.0"
 description = "A productivity tracking and boosting app"
 authors = ["michael-cmd-sys"]
 edition = "2024"
