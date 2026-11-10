@@ -12,17 +12,19 @@ export default function ActiveSession() {
   return (
     <Show when={timer.status() !== "idle"}>
       <section
-        class="mb-6 flex min-h-14 items-center gap-3 border-y border-line bg-raised/55 px-3 py-2"
+        class="mb-6 flex min-h-14 items-center gap-4 border-y border-line bg-raised/55 px-3 py-2"
         aria-label="Live time tracking"
       >
         <span class={`size-2 shrink-0 rounded-full ${timer.status() === "running" ? "breathe bg-accent" : "bg-accent/55"}`} aria-hidden="true" />
         <div class="min-w-0 flex-1">
           <p class="truncate text-[12.5px] font-medium text-ink">{timer.taskName() ?? "Your session"}</p>
-          <p class="text-[10.5px] text-ink-3">{timerView[timer.status()].label} · tracking live</p>
+          <p class="text-[12px] text-ink-3">
+            {timerView[timer.status()].label} · {timer.status() === "running" ? "tracking live" : "ready to resume"}
+          </p>
         </div>
         <output class="font-mono text-[21px] leading-none text-ink" aria-live="off">{timer.label()}</output>
         <button
-          class="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-2.5 text-[11.5px] font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim"
+          class="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           onClick={toggle}
           aria-label={timerView[timer.status()].primary}
         >
@@ -30,7 +32,7 @@ export default function ActiveSession() {
           {timerView[timer.status()].primary}
         </button>
         <button
-          class="flex size-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/6 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-dim"
+          class="flex size-9 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-white/6 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
           onClick={() => void timer.stop()}
           aria-label="End session"
           title="End session"

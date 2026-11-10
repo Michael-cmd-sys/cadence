@@ -78,9 +78,10 @@ detail on dark, and blue+ember adjacency flirts with chromostereopsis).
 | `sage-dim` (focus rings, reserved) | 35% alpha | — | — |
 | `fault` (errors only) | `#d4573f` | 4.9:1 | — |
 
-Neutrals (unchanged, approved): canvas `#0b0c0e`, raised `#111317`, inset
-`#08090a`, line `white/7%`, ink ramp `#f0f1f3 / #8a8f98 / #737a83` (17.3 /
-6.0 / 4.5 : 1).
+Neutrals: canvas `#0b0c0e`, raised `#111317`, inset `#08090a`, line
+`white/7%`, ink ramp `#f0f1f3 / #8a8f98 / #80868f` (17.3 / 6.0 / 5.3 : 1).
+The tertiary step was raised after the rendered Today screen measured 4.44:1
+under axe-core on its real surface, just below the WCAG AA text threshold.
 
 ## 5. Usage discipline
 

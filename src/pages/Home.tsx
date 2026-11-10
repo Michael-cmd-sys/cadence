@@ -6,10 +6,11 @@ import type { ItemRow as Item, ProjectRow, SessionRow } from "../tasks";
 import { clockFromEpoch } from "../tasks";
 import { createTimerStore, formatElapsed, humanDuration } from "../timer";
 import taskArt from "../assets/empty-today.svg";
+import timeArt from "../assets/empty-time.svg";
 
 const field =
-  "h-10 min-w-0 flex-1 bg-transparent px-3 text-[13.5px] text-ink outline-none placeholder:text-ink-3";
-const eyebrow = "text-[10px] font-semibold uppercase tracking-[0.13em] text-ink-3";
+  "h-10 min-w-0 flex-1 bg-transparent px-3 text-[14.5px] text-ink outline-none placeholder:text-ink-3";
+const starterTasks = ["Reply to a message", "Pick up groceries", "Read for 20 minutes"];
 
 function Home() {
   const timer = createTimerStore();
@@ -69,8 +70,6 @@ function Home() {
   );
   const now = new Date();
   const date = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-  const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
-
   const report = (e: unknown) => {
     if ("__TAURI_INTERNALS__" in window) setError(String(e instanceof Error ? e.message : e));
   };
@@ -91,6 +90,11 @@ function Home() {
     } catch (e) {
       report(e);
     }
+  };
+
+  const useStarterTask = (task: string) => {
+    setName(task);
+    input?.focus();
   };
 
   const startItem = async (itemId: number) => {
@@ -122,36 +126,34 @@ function Home() {
   };
 
   return (
-    <section class="max-w-6xl">
-      <header class="mb-7 flex items-end justify-between gap-6">
+    <section class="w-full">
+      <header class="mb-7 flex items-end justify-between gap-6 border-b border-line pb-5">
         <div>
-          <p class="text-[12px] text-ink-3">{date}</p>
-          <h1 class="mt-1 text-[25px] font-semibold tracking-[-0.025em] text-ink">
-            {greeting}.
-          </h1>
+          <p class="text-[13px] text-ink-3">{date}</p>
+          <h1 class="mt-1 text-[30px] font-semibold tracking-[-0.03em] text-ink">Today</h1>
         </div>
-        <div class="text-right">
-          <p class={eyebrow}>Time you made for things</p>
-          <p class="mt-1 font-mono text-[24px] leading-none text-ink">{humanDuration(dayTotal())}</p>
+        <div class="pb-0.5 text-right">
+          <p class="text-[13px] text-ink-3">Time logged today</p>
+          <p class="mt-1 font-mono text-[28px] leading-none text-ink">{humanDuration(dayTotal())}</p>
         </div>
       </header>
 
       <Show when={error()}>
-        <p class="mb-4 text-[12px] text-fault" role="alert">{error()}</p>
+        <p class="mb-4 text-[14px] text-fault" role="alert">{error()}</p>
       </Show>
 
-      <div class="grid gap-10 lg:grid-cols-[minmax(0,1.08fr)_minmax(320px,0.92fr)]">
+      <div class="grid gap-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)] 2xl:gap-14">
         <section>
-          <div class="mb-3 flex items-baseline justify-between gap-4">
+          <div class="mb-4 flex items-baseline justify-between gap-4">
             <div>
-              <h2 class="text-[15px] font-semibold text-ink">What needs doing?</h2>
-              <p class="mt-1 text-[12px] text-ink-3">One small next step is enough.</p>
+              <h2 class="text-[18px] font-semibold tracking-[-0.015em] text-ink">What needs doing?</h2>
+              <p class="mt-1 text-[13.5px] text-ink-3">Keep today’s list to what matters now.</p>
             </div>
-            <span class="font-mono text-[11px] text-ink-3">{openTasks().length} left</span>
+            <span class="font-mono text-[13px] text-ink-3">{openTasks().length} to do</span>
           </div>
 
-          <form class="mb-4 flex items-center gap-2 rounded-md border border-line bg-inset/70 px-1.5 focus-within:border-accent-dim" onSubmit={addTask}>
-            <IconPlus class="ml-1 shrink-0 text-ink-3" width={15} height={15} />
+          <form class="mb-5 flex min-h-12 items-center gap-2 rounded-md border border-line-strong bg-inset/70 px-2 transition-shadow focus-within:border-accent focus-within:ring-2 focus-within:ring-accent" onSubmit={addTask}>
+            <IconPlus class="ml-1 shrink-0 text-ink-3" width={17} height={17} />
             <input
               ref={input}
               class={field}
@@ -159,46 +161,60 @@ function Home() {
               onInput={(event) => setName(event.currentTarget.value)}
               placeholder="Add something you need to do"
               aria-label="Task name"
+              required
             />
             <Show when={projects().length > 0}>
               <select
-                class="h-8 max-w-36 border-l border-line bg-transparent px-2 text-[11px] text-ink-3 outline-none"
+                class="select-chevron h-9 max-w-44 border-l border-line bg-transparent px-3 text-[13px] text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 value={projectId() ?? ""}
                 onChange={(event) => setProjectId(event.currentTarget.value ? Number(event.currentTarget.value) : null)}
                 aria-label="Add to project"
               >
                 <option value="">No project</option>
-                <For each={projects()}>{(project) => <option value={project.id}>{project.name}</option>}</For>
+                <For each={projects()} keyed={(project) => project.id}>
+                  {(project) => <option value={project().id}>{project().name}</option>}
+                </For>
               </select>
             </Show>
-            <button class="mr-0.5 flex size-8 items-center justify-center rounded bg-white/6 text-ink-2 transition-colors hover:bg-accent hover:text-on-accent focus-visible:outline-2 focus-visible:outline-accent-dim" aria-label="Add task" title="Add task">
-              <IconPlus width={14} height={14} />
+            <button type="submit" class="mr-0.5 inline-flex h-9 shrink-0 items-center gap-1.5 rounded bg-accent px-3 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label="Add task" title="Add task">
+              <IconPlus width={15} height={15} />
+              Add task
             </button>
           </form>
 
           <Show when={openTasks().length > 0} fallback={
-            <div class="flex items-center gap-5 border-y border-line py-4">
-              <img src={taskArt} alt="" class="w-20 shrink-0 opacity-75" />
+            <div class="grid min-h-[min(58vh,440px)] grid-cols-1 items-center gap-8 border-y border-line bg-raised/30 px-6 py-8 lg:grid-cols-[minmax(0,1fr)_200px] lg:px-8">
               <div>
-              <p class="text-[13px] font-medium text-ink-2">No tasks on your list yet.</p>
-              <p class="mt-1 max-w-[46ch] text-[12px] leading-relaxed text-ink-3">
-                Add one above. If it has a few steps, make a project for it. Start timing from the row when you begin, then pause or finish whenever you need to.
-              </p>
+                <h3 class="text-[21px] font-semibold tracking-[-0.02em] text-ink">Start with one thing.</h3>
+                <p class="mt-2 max-w-[48ch] text-[14px] leading-relaxed text-ink-2">
+                  Add a task above. Press play when you begin; pause or finish whenever you need to. If it needs a few steps, collect them in a project.
+                </p>
+                <p class="mt-6 text-[13px] font-medium text-ink-3">Need an idea?</p>
+                <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Example tasks">
+                  <For each={starterTasks}>
+                    {(task) => (
+                      <button type="button" class="min-h-9 rounded border border-line-strong px-3 text-[13px] text-ink-2 transition-colors hover:border-accent-dim hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onClick={() => useStarterTask(task)}>
+                        {task}
+                      </button>
+                    )}
+                  </For>
+                </div>
               </div>
+              <img src={taskArt} alt="" class="mx-auto w-44 max-w-full opacity-90" />
             </div>
           }>
             <div class="border-t border-line">
-              <For each={openTasks()}>
+              <For each={openTasks()} keyed={(item) => item.id}>
                 {(item) => (
                   <ItemRow
-                    item={item}
-                    seconds={trackedTotals().get(item.id) ?? 0}
-                    running={timer.taskId() === item.id && timer.status() === "running"}
-                    active={activeTask(item.id) && timer.status() !== "idle"}
-                    startDisabled={activeTask(item.id) && timer.taskId() !== item.id}
-                    onStart={() => void startItem(item.id)}
-                    onComplete={(completed) => void toggleComplete(item.id, completed)}
-                    onArchive={() => void archive(item.id)}
+                    item={() => item()}
+                    seconds={() => trackedTotals().get(item().id) ?? 0}
+                    running={() => timer.taskId() === item().id && timer.status() === "running"}
+                    active={() => activeTask(item().id) && timer.status() !== "idle"}
+                    startDisabled={() => activeTask(item().id) && timer.taskId() !== item().id}
+                    onStart={() => void startItem(item().id)}
+                    onComplete={(completed) => void toggleComplete(item().id, completed)}
+                    onArchive={() => void archive(item().id)}
                     showProject
                   />
                 )}
@@ -208,7 +224,7 @@ function Home() {
 
           <Show when={completedTasks().length > 0}>
             <button
-              class="mt-3 flex items-center gap-2 text-[11.5px] text-ink-3 transition-colors hover:text-ink-2"
+              class="mt-3 flex min-h-9 items-center gap-2 text-[13px] text-ink-3 transition-colors hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-accent"
               onClick={() => setShowCompleted(!showCompleted())}
               aria-expanded={showCompleted() ? "true" : "false"}
             >
@@ -217,17 +233,17 @@ function Home() {
             </button>
             <Show when={showCompleted()}>
               <div class="mt-2 border-t border-line">
-                <For each={completedTasks()}>
+                <For each={completedTasks()} keyed={(item) => item.id}>
                   {(item) => (
                     <ItemRow
-                      item={item}
-                      seconds={trackedTotals().get(item.id) ?? 0}
-                      running={false}
-                      active={activeTask(item.id) && timer.status() !== "idle"}
-                      startDisabled={activeTask(item.id) && timer.taskId() !== item.id}
-                      onStart={() => void startItem(item.id)}
-                      onComplete={(completed) => void toggleComplete(item.id, completed)}
-                      onArchive={() => void archive(item.id)}
+                      item={() => item()}
+                      seconds={() => trackedTotals().get(item().id) ?? 0}
+                      running={() => false}
+                      active={() => activeTask(item().id) && timer.status() !== "idle"}
+                      startDisabled={() => activeTask(item().id) && timer.taskId() !== item().id}
+                      onStart={() => void startItem(item().id)}
+                      onComplete={(completed) => void toggleComplete(item().id, completed)}
+                      onArchive={() => void archive(item().id)}
                       showProject
                     />
                   )}
@@ -238,38 +254,42 @@ function Home() {
         </section>
 
         <section>
-          <div class="mb-3 flex items-baseline justify-between gap-4">
+          <div class="mb-4 flex items-baseline justify-between gap-4">
             <div>
-              <h2 class="text-[15px] font-semibold text-ink">Where your time went</h2>
-              <p class="mt-1 text-[12px] text-ink-3">A simple record of today.</p>
+              <h2 class="text-[18px] font-semibold tracking-[-0.015em] text-ink">Time today</h2>
+              <p class="mt-1 text-[13.5px] text-ink-3">Each session you finish is kept here.</p>
             </div>
-            <span class="font-mono text-[11px] text-ink-3">{sessions().length} {sessions().length === 1 ? "entry" : "entries"}</span>
+            <span class="font-mono text-[13px] text-ink-3">{sessions().length} {sessions().length === 1 ? "session" : "sessions"}</span>
           </div>
 
           <Show when={sessions().length > 0} fallback={
-            <div class="border-y border-line py-5">
-              <p class="text-[13px] font-medium text-ink-2">No time logged today.</p>
-              <p class="mt-1 max-w-[42ch] text-[12px] leading-relaxed text-ink-3">
-                Press play beside a task when you start. Cadence will add each session here and keep the timer in the pill.
-              </p>
+            <div class="flex min-h-[min(58vh,440px)] flex-col justify-between border-y border-line py-7">
+              <div>
+                <h3 class="text-[16px] font-medium text-ink-2">Nothing tracked yet.</h3>
+                <p class="mt-2 max-w-[36ch] text-[13px] leading-relaxed text-ink-3">
+                  Start a task timer and your sessions will appear here with their start time and duration.
+                </p>
+              </div>
+              <img src={timeArt} alt="" class="mt-8 w-40 opacity-75" />
             </div>
           }>
             <div class="border-t border-line">
-              <For each={sessions()}>
+              <For each={sessions()} keyed={(session) => session.id}>
                 {(session) => {
-                  const live = session.ended_at == null && timer.status() !== "idle";
-                  const elapsed = () => live ? timer.elapsed() : session.duration_secs;
+                  const current = createMemo(session);
+                  const live = createMemo(() => current().ended_at == null && timer.status() !== "idle");
+                  const elapsed = createMemo(() => live() ? timer.elapsed() : current().duration_secs);
                   return (
-                    <div class="grid min-h-12 grid-cols-[54px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-1">
-                      <span class="font-mono text-[10.5px] text-ink-3">{clockFromEpoch(session.started_at)}</span>
+                    <div class="grid min-h-14 grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-1">
+                      <span class="font-mono text-[12px] text-ink-3">{clockFromEpoch(current().started_at)}</span>
                       <div class="min-w-0">
-                        <p class="truncate text-[12.5px] font-medium text-ink">{session.task_name}</p>
-                        <p class="truncate text-[10.5px] text-ink-3">
-                          {session.kind === "activity" ? "Activity" : session.project_name ?? "Personal task"}
-                          {session.ended_at == null ? " · in progress" : ""}
+                        <p class="truncate text-[14px] font-medium text-ink">{current().task_name}</p>
+                        <p class="truncate text-[12px] text-ink-3">
+                          {current().kind === "activity" ? "Activity" : current().project_name ?? "Personal task"}
+                          {current().ended_at == null ? " · in progress" : ""}
                         </p>
                       </div>
-                      <span class={`font-mono text-[11.5px] ${live ? "text-accent" : "text-ink-2"}`}>
+                      <span class={`font-mono text-[13px] ${live() ? "text-accent" : "text-ink-2"}`}>
                         {formatElapsed(elapsed())}
                       </span>
                     </div>
@@ -278,7 +298,6 @@ function Home() {
               </For>
             </div>
           </Show>
-          <p class="mt-3 text-right font-mono text-[12px] text-ink-2">{humanDuration(dayTotal())} today</p>
         </section>
       </div>
     </section>

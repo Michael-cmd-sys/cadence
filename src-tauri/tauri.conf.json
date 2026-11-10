@@ -14,8 +14,10 @@
       {
         "label": "main",
         "title": "cadence",
-        "width": 800,
-        "height": 600
+        "width": 1120,
+        "height": 740,
+        "minWidth": 880,
+        "minHeight": 600
       },
       {
         "label": "pill",

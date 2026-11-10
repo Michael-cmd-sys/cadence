@@ -39,6 +39,7 @@ export default function Pill() {
   const [attn, setAttn] = createSignal(false);
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
   let attnTimer: ReturnType<typeof setTimeout> | undefined;
+  let resizeObserver: ResizeObserver | undefined;
   let disposed = false;
   const unlisten: Array<() => void> = [];
   const clearPending = () => {
@@ -48,6 +49,7 @@ export default function Pill() {
   onCleanup(() => {
     disposed = true;
     clearPending();
+    resizeObserver?.disconnect();
     for (const stop of unlisten) stop();
   });
   const rememberListener = (stop: () => void) => {
@@ -98,7 +100,7 @@ export default function Pill() {
     if (inApp()) {
       const win = getCurrentWindow();
       let lastWidth = 0;
-      const ro = new ResizeObserver((entries) => {
+      resizeObserver = new ResizeObserver((entries) => {
         for (const entry of entries) {
           const w = Math.ceil(entry.contentRect.width) + 16; // #pill-root padding
           if (w === lastWidth) continue;
@@ -113,8 +115,7 @@ export default function Pill() {
           })().catch((e) => console.error("[pill] resize failed:", e));
         }
       });
-      ro.observe(el);
-      onCleanup(() => ro.disconnect());
+      resizeObserver.observe(el);
 
       win.setIgnoreCursorEvents(true).catch(() => {});
       void listen<boolean>("pill://hover", (e) => applyHover(e.payload))

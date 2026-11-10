@@ -25,7 +25,7 @@ export default function App(props: RouteSectionProps) {
 
   return (
     <div class="flex h-screen bg-canvas">
-      <aside class="flex w-56 shrink-0 flex-col border-r border-line px-3 py-4">
+      <aside class="flex w-60 shrink-0 flex-col border-r border-line px-3 py-4">
         <a
           href={paths.today}
           class="mb-9 flex items-center gap-2.5 rounded-md px-2 py-1 text-[14px] font-semibold tracking-[-0.015em] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim"
@@ -38,7 +38,7 @@ export default function App(props: RouteSectionProps) {
           Cadence
         </a>
 
-        <p class="px-2.5 pb-2 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
+        <p class="px-2.5 pb-2 text-[12px] font-medium text-ink-3">
           Your day
         </p>
         <nav class="flex flex-col gap-0.5" aria-label="Main navigation">
@@ -50,7 +50,7 @@ export default function App(props: RouteSectionProps) {
               return (
                 <a
                   href={item.href}
-                  class={`flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim ${
+                  class={`flex h-10 items-center gap-2.5 rounded-md px-2.5 text-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                     active()
                       ? "bg-white/7 text-ink"
                       : "text-ink-3 hover:bg-white/4 hover:text-ink-2"
@@ -71,7 +71,7 @@ export default function App(props: RouteSectionProps) {
         <div class="mt-auto border-t border-line pt-3">
           <a
             href={paths.settings}
-            class={`flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim ${
+            class={`flex h-10 items-center gap-2.5 rounded-md px-2.5 text-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               location.pathname === paths.settings
                 ? "bg-white/7 text-ink"
                 : "text-ink-3 hover:bg-white/4 hover:text-ink-2"
@@ -81,7 +81,7 @@ export default function App(props: RouteSectionProps) {
             <IconSettings width={15} height={15} stroke-width={1.8} />
             Settings
           </a>
-          <p class="mt-3 px-2.5 text-[11px] leading-relaxed text-ink-3">
+          <p class="mt-3 px-2.5 text-[12.5px] leading-relaxed text-ink-3">
             Your plans and time stay on this device.
           </p>
         </div>
