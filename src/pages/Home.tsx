@@ -1,21 +1,14 @@
-import { Dynamic } from "@solidjs/web";
-import { For, Show, createMemo, createSignal } from "solid-js";
-import IconPause from "~icons/lucide/pause";
-import IconPlay from "~icons/lucide/play";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import IconPlus from "~icons/lucide/plus";
-import IconStop from "~icons/lucide/square";
 import ItemRow from "../components/ItemRow";
 import { archiveItem, completeTask, createItem, itemTimeTotals, listItems, listProjects, todaySessions } from "../tasks";
 import type { ItemRow as Item, ProjectRow, SessionRow } from "../tasks";
 import { clockFromEpoch } from "../tasks";
-import { createTimerStore, formatElapsed, humanDuration, timerView } from "../timer";
+import { createTimerStore, formatElapsed, humanDuration } from "../timer";
+import taskArt from "../assets/empty-project.svg";
 
 const field =
   "h-10 min-w-0 flex-1 bg-transparent px-3 text-[13.5px] text-ink outline-none placeholder:text-ink-3";
-const quietButton =
-  "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium text-ink-2 transition-colors hover:bg-white/6 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim disabled:opacity-45";
-const primaryButton =
-  "inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[12px] font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-dim disabled:opacity-45";
 const eyebrow = "text-[10px] font-semibold uppercase tracking-[0.13em] text-ink-3";
 
 function Home() {
@@ -47,10 +40,14 @@ function Home() {
     }
   };
   void refresh();
+  const sessionChanged = () => void refresh();
+  window.addEventListener("cadence:sessions-changed", sessionChanged);
+  onCleanup(() => window.removeEventListener("cadence:sessions-changed", sessionChanged));
 
-  const tasks = createMemo(() => items().filter((item) => item.kind === "task"));
+  const tasks = createMemo(() => items().filter((item) => item.kind === "task" && item.parent_id == null));
   const openTasks = createMemo(() => tasks().filter((task) => !task.is_completed));
   const completedTasks = createMemo(() => tasks().filter((task) => task.is_completed));
+  const activeTask = (id: number) => timer.taskId() === id || items().some((item) => item.parent_id === id && item.id === timer.taskId());
   const todayTotals = createMemo(() => {
     const result = new Map<number, number>();
     for (const session of sessions()) {
@@ -124,22 +121,6 @@ function Home() {
     }
   };
 
-  const toggleTimer = () => {
-    if (timer.status() === "running") void timer.pause();
-    else void timer.start();
-  };
-
-  const endTimer = async () => {
-    try {
-      await timer.stop();
-      await refresh();
-    } catch (e) {
-      report(e);
-    }
-  };
-
-  const primary = () => timerView[timer.status()];
-
   return (
     <section class="mx-auto max-w-6xl">
       <header class="mb-7 flex items-end justify-between gap-6">
@@ -154,25 +135,6 @@ function Home() {
           <p class="mt-1 font-mono text-[24px] leading-none text-ink">{humanDuration(dayTotal())}</p>
         </div>
       </header>
-
-      <Show when={timer.status() !== "idle"}>
-        <section class="mb-7 flex min-h-16 items-center gap-4 border-y border-line bg-raised/55 px-4 py-2.5">
-          <span class={`size-2 shrink-0 rounded-full ${timer.status() === "running" ? "breathe bg-accent" : "bg-accent/55"}`} aria-hidden="true" />
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-[13px] font-medium text-ink">{timer.taskName()}</p>
-            <p class="mt-0.5 text-[11px] text-ink-3">{primary().label}</p>
-          </div>
-          <p class="font-mono text-[23px] leading-none text-ink">{timer.label()}</p>
-          <button class={primaryButton} onClick={toggleTimer}>
-            <Dynamic component={timer.status() === "running" ? IconPause : IconPlay} width={12} height={12} fill="currentColor" />
-            {primary().primary}
-          </button>
-          <button class={quietButton} onClick={() => void endTimer()} aria-label="End session">
-            <IconStop width={12} height={12} fill="currentColor" />
-            Finish
-          </button>
-        </section>
-      </Show>
 
       <Show when={error()}>
         <p class="mb-4 text-[12px] text-fault" role="alert">{error()}</p>
@@ -215,11 +177,14 @@ function Home() {
           </form>
 
           <Show when={openTasks().length > 0} fallback={
-            <div class="border-y border-line py-5">
+            <div class="flex items-center gap-5 border-y border-line py-4">
+              <img src={taskArt} alt="" class="w-20 shrink-0 opacity-75" />
+              <div>
               <p class="text-[13px] font-medium text-ink-2">No tasks on your list yet.</p>
               <p class="mt-1 max-w-[46ch] text-[12px] leading-relaxed text-ink-3">
                 Add one above. If it has a few steps, make a project for it. Start timing from the row when you begin, then pause or finish whenever you need to.
               </p>
+              </div>
             </div>
           }>
             <div class="border-t border-line">
@@ -229,7 +194,8 @@ function Home() {
                     item={item}
                     seconds={trackedTotals().get(item.id) ?? 0}
                     running={timer.taskId() === item.id && timer.status() === "running"}
-                    active={timer.taskId() === item.id && timer.status() !== "idle"}
+                    active={activeTask(item.id) && timer.status() !== "idle"}
+                    startDisabled={activeTask(item.id) && timer.taskId() !== item.id}
                     onStart={() => void startItem(item.id)}
                     onComplete={(completed) => void toggleComplete(item.id, completed)}
                     onArchive={() => void archive(item.id)}
@@ -257,7 +223,8 @@ function Home() {
                       item={item}
                       seconds={trackedTotals().get(item.id) ?? 0}
                       running={false}
-                      active={timer.taskId() === item.id && timer.status() !== "idle"}
+                      active={activeTask(item.id) && timer.status() !== "idle"}
+                      startDisabled={activeTask(item.id) && timer.taskId() !== item.id}
                       onStart={() => void startItem(item.id)}
                       onComplete={(completed) => void toggleComplete(item.id, completed)}
                       onArchive={() => void archive(item.id)}

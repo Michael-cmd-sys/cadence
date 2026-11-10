@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import IconPlus from "~icons/lucide/plus";
 import IconWind from "~icons/lucide/wind";
 import ItemRow from "../components/ItemRow";
@@ -7,6 +7,7 @@ import type { ItemRow as Item, SessionRow } from "../tasks";
 import { clockFromEpoch } from "../tasks";
 import { paths } from "../paths";
 import { createTimerStore, formatElapsed, humanDuration } from "../timer";
+import activityArt from "../assets/empty-activity.svg";
 
 const field =
   "h-10 min-w-0 flex-1 bg-transparent px-3 text-[13px] text-ink outline-none placeholder:text-ink-3";
@@ -54,6 +55,9 @@ export default function Activities() {
     }
   };
   void refresh();
+  const sessionChanged = () => void refresh();
+  window.addEventListener("cadence:sessions-changed", sessionChanged);
+  onCleanup(() => window.removeEventListener("cadence:sessions-changed", sessionChanged));
 
   const report = (e: unknown) => {
     if ("__TAURI_INTERNALS__" in window) setError(String(e instanceof Error ? e.message : e));
@@ -125,11 +129,14 @@ export default function Activities() {
           </form>
 
           <Show when={activities().length > 0} fallback={
-            <div class="border-y border-line py-4">
+            <div class="flex items-center gap-4 border-y border-line py-3">
+              <img src={activityArt} alt="" class="w-28 shrink-0 opacity-75" />
+              <div>
               <p class="text-[12.5px] font-medium text-ink-2">Create your first activity.</p>
               <p class="mt-1 max-w-[48ch] text-[11.5px] leading-relaxed text-ink-3">
                 Try “Read,” “Walk,” “Cooking,” “Errands,” or “Call a friend.” Start it when you begin and finish when you are done; Cadence keeps the sessions together.
               </p>
+              </div>
             </div>
           }>
             <div class="border-t border-line">

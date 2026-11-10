@@ -66,12 +66,16 @@ async fn timer_start_impl(
         _ => None,
     };
 
+    let new_session = adopt.is_some();
     let now = Instant::now();
     let snap = {
         let mut g = inner.lock().unwrap();
         g.start(now, adopt);
         g.snapshot(now)
     };
+    if new_session {
+        let _ = app.emit("sessions://changed", ());
+    }
     let _ = app.emit("timer://state", snap.clone());
     Ok(snap)
 }
@@ -102,6 +106,7 @@ async fn timer_stop_impl(
     };
     if let Some((session_id, worked_secs)) = fin {
         finalize_session(db, session_id, worked_secs).await?;
+        let _ = app.emit("sessions://changed", ());
     }
     Ok(snap)
 }
@@ -156,6 +161,7 @@ struct TaskRow {
     kind: String,
     project_id: Option<i64>,
     project_name: Option<String>,
+    parent_id: Option<i64>,
     is_archived: bool,
     is_completed: bool,
     created_at: i64,
@@ -224,6 +230,7 @@ async fn item_create(
     name: String,
     kind: String,
     project_id: Option<i64>,
+    parent_id: Option<i64>,
 ) -> Result<TaskRow, String> {
     let name = name.trim().to_string();
     if name.is_empty() {
@@ -234,6 +241,28 @@ async fn item_create(
     }
     if kind != "task" && kind != "activity" {
         return Err("Choose a task or activity.".into());
+    }
+    if let Some(parent_id) = parent_id {
+        if kind != "task" {
+            return Err("Only tasks can have smaller steps.".into());
+        }
+        let parent = sqlx::query(
+            "SELECT kind, project_id, parent_id, is_archived, is_completed \
+             FROM tasks WHERE id = ?1",
+        )
+        .bind(parent_id)
+        .fetch_optional(db.inner())
+        .await
+        .map_err(|e| format!("find parent task: {e}"))?
+        .ok_or_else(|| "That task is no longer available.".to_string())?;
+        if parent.get::<String, _>("kind") != "task"
+            || parent.get::<Option<i64>, _>("parent_id").is_some()
+            || parent.get::<Option<i64>, _>("project_id") != project_id
+            || parent.get::<i64, _>("is_archived") != 0
+            || parent.get::<i64, _>("is_completed") != 0
+        {
+            return Err("Choose an open project task for these smaller steps.".into());
+        }
     }
     if let Some(id) = project_id {
         let active: Option<i64> = sqlx::query_scalar(
@@ -249,12 +278,13 @@ async fn item_create(
     }
     let now = chrono::Utc::now().timestamp();
     let result = sqlx::query(
-        "INSERT INTO tasks (name, kind, project_id, is_archived, is_completed, created_at) \
-         VALUES (?1, ?2, ?3, 0, 0, ?4)",
+        "INSERT INTO tasks (name, kind, project_id, parent_id, is_archived, is_completed, created_at) \
+         VALUES (?1, ?2, ?3, ?4, 0, 0, ?5)",
     )
         .bind(&name)
         .bind(&kind)
         .bind(project_id)
+        .bind(parent_id)
         .bind(now)
         .execute(db.inner())
         .await
@@ -271,6 +301,7 @@ async fn item_create(
         kind,
         project_id,
         project_name: None,
+        parent_id,
         is_archived: false,
         is_completed: false,
         created_at: now,
@@ -279,8 +310,8 @@ async fn item_create(
 
 #[tauri::command]
 async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
-    let rows = sqlx::query_as::<_, (i64, String, String, Option<i64>, Option<String>, i64, i64, i64)>(
-        "SELECT t.id, t.name, t.kind, t.project_id, p.name, t.is_archived, \
+    let rows = sqlx::query_as::<_, (i64, String, String, Option<i64>, Option<String>, Option<i64>, i64, i64, i64)>(
+        "SELECT t.id, t.name, t.kind, t.project_id, p.name, t.parent_id, t.is_archived, \
                 t.is_completed, t.created_at \
          FROM tasks t LEFT JOIN projects p ON p.id = t.project_id \
          WHERE t.is_archived = 0 \
@@ -291,12 +322,13 @@ async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
     .map_err(|e| format!("load tasks: {e}"))?;
     Ok(rows
         .into_iter()
-        .map(|(id, name, kind, project_id, project_name, is_archived, is_completed, created_at)| TaskRow {
+        .map(|(id, name, kind, project_id, project_name, parent_id, is_archived, is_completed, created_at)| TaskRow {
             id,
             name,
             kind,
             project_id,
             project_name,
+            parent_id,
             is_archived: is_archived != 0,
             is_completed: is_completed != 0,
             created_at,
@@ -305,8 +337,26 @@ async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
 }
 
 #[tauri::command]
-async fn item_archive(db: State<'_, Db>, id: i64) -> Result<(), String> {
-    sqlx::query("UPDATE tasks SET is_archived = 1 WHERE id = ?1")
+async fn item_archive(
+    db: State<'_, Db>,
+    inner: State<'_, Mutex<Timer>>,
+    id: i64,
+) -> Result<(), String> {
+    let active_id = inner.lock().unwrap().open_task_id();
+    if let Some(active_id) = active_id {
+        let active_child: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM tasks WHERE id = ?1 AND (id = ?2 OR parent_id = ?2))",
+        )
+        .bind(active_id)
+        .bind(id)
+        .fetch_one(db.inner())
+        .await
+        .map_err(|e| format!("check active task: {e}"))?;
+        if active_child {
+            return Err("Finish the active session before archiving this task.".into());
+        }
+    }
+    sqlx::query("UPDATE tasks SET is_archived = 1 WHERE id = ?1 OR parent_id = ?1")
         .bind(id)
         .execute(db.inner())
         .await
@@ -315,7 +365,27 @@ async fn item_archive(db: State<'_, Db>, id: i64) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn item_complete(db: State<'_, Db>, id: i64, completed: bool) -> Result<(), String> {
+async fn item_complete(
+    db: State<'_, Db>,
+    inner: State<'_, Mutex<Timer>>,
+    id: i64,
+    completed: bool,
+) -> Result<(), String> {
+    if completed && inner.lock().unwrap().open_task_id() == Some(id) {
+        return Err("Finish the active session before completing this task.".into());
+    }
+    if completed {
+        let open_children: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM tasks WHERE parent_id = ?1 AND is_archived = 0 AND is_completed = 0",
+        )
+        .bind(id)
+        .fetch_one(db.inner())
+        .await
+        .map_err(|e| format!("check smaller steps: {e}"))?;
+        if open_children > 0 {
+            return Err("Finish the smaller steps before completing this task.".into());
+        }
+    }
     sqlx::query("UPDATE tasks SET is_completed = ?1 WHERE id = ?2 AND kind = 'task'")
         .bind(completed)
         .bind(id)
@@ -397,7 +467,25 @@ async fn project_list(db: State<'_, Db>) -> Result<Vec<ProjectRow>, String> {
 }
 
 #[tauri::command]
-async fn project_archive(db: State<'_, Db>, id: i64) -> Result<(), String> {
+async fn project_archive(
+    db: State<'_, Db>,
+    inner: State<'_, Mutex<Timer>>,
+    id: i64,
+) -> Result<(), String> {
+    let active_id = inner.lock().unwrap().open_task_id();
+    if let Some(active_id) = active_id {
+        let active_in_project: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM tasks WHERE id = ?1 AND project_id = ?2)",
+        )
+        .bind(active_id)
+        .bind(id)
+        .fetch_one(db.inner())
+        .await
+        .map_err(|e| format!("check active project task: {e}"))?;
+        if active_in_project {
+            return Err("Finish the active session before archiving this project.".into());
+        }
+    }
     sqlx::query("UPDATE projects SET is_archived = 1 WHERE id = ?1")
         .bind(id)
         .execute(db.inner())

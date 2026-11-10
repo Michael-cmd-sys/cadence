@@ -8,6 +8,7 @@ export interface ItemRow {
   kind: ItemKind;
   project_id: number | null;
   project_name: string | null;
+  parent_id: number | null;
   is_archived: boolean;
   is_completed: boolean;
   created_at: number;
@@ -48,7 +49,8 @@ export const createItem = (
   name: string,
   kind: ItemKind,
   projectId: number | null = null,
-) => invoke<ItemRow>("item_create", { name, kind, projectId });
+  parentId: number | null = null,
+) => invoke<ItemRow>("item_create", { name, kind, projectId, parentId });
 export const archiveItem = (id: number) => invoke("item_archive", { id });
 export const completeTask = (id: number, completed: boolean) =>
   invoke("item_complete", { id, completed });

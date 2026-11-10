@@ -28,5 +28,7 @@ fi
 sed -i 's/"version": "[^"]*"/"version": "'"$VERSION"'"/' package.json
 sed -i 's/"version": "[^"]*"/"version": "'"$VERSION"'"/' src-tauri/tauri.conf.json
 (cd src-tauri && cargo check -q 2>/dev/null)
+# Keep the release updater's target marker after Cargo rewrites its lockfile.
+sed -i '/^name = "cadence"$/ { n; s/^version = "\([^"]*\)"$/version = "\1" # x-release-please-version/; }' src-tauri/Cargo.lock
 
 echo "version synced: $VERSION (Cargo.toml, package.json, tauri.conf.json, Cargo.lock)"

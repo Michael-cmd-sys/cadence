@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import IconArchive from "~icons/lucide/archive";
 import IconFolder from "~icons/lucide/folder";
 import IconPlus from "~icons/lucide/plus";
@@ -16,6 +16,7 @@ import {
 } from "../tasks";
 import type { ItemRow as Item, ProjectRow, SessionRow } from "../tasks";
 import { createTimerStore, humanDuration } from "../timer";
+import projectArt from "../assets/empty-project.svg";
 
 const field =
   "h-9 min-w-0 flex-1 bg-transparent px-2.5 text-[12.5px] text-ink outline-none placeholder:text-ink-3";
@@ -33,6 +34,9 @@ export default function Projects() {
   const [selectedId, setSelectedId] = createSignal<number | null>(null);
   const [newProject, setNewProject] = createSignal("");
   const [newTask, setNewTask] = createSignal("");
+  const [newStep, setNewStep] = createSignal("");
+  const [addingUnder, setAddingUnder] = createSignal<number | null>(null);
+  const [collapsed, setCollapsed] = createSignal<Set<number>>(new Set());
   const [confirmArchive, setConfirmArchive] = createSignal(false);
   const [error, setError] = createSignal("");
 
@@ -40,6 +44,9 @@ export default function Projects() {
   const projectItems = createMemo(() =>
     items().filter((item) => item.kind === "task" && item.project_id === selectedId()),
   );
+  const rootItems = createMemo(() => projectItems().filter((item) => item.parent_id == null));
+  const childrenOf = (id: number) => projectItems().filter((item) => item.parent_id === id);
+  const isExpanded = (id: number) => (childrenOf(id).length > 0 && !collapsed().has(id)) || addingUnder() === id;
   const openItems = createMemo(() => projectItems().filter((item) => !item.is_completed));
   const projectSessions = createMemo(() => sessions().filter((session) => session.project_id === selectedId()));
   const totals = createMemo(() => {
@@ -74,6 +81,9 @@ export default function Projects() {
     }
   };
   void refresh();
+  const sessionChanged = () => void refresh();
+  window.addEventListener("cadence:sessions-changed", sessionChanged);
+  onCleanup(() => window.removeEventListener("cadence:sessions-changed", sessionChanged));
 
   const report = (e: unknown) => {
     if ("__TAURI_INTERNALS__" in window) setError(String(e instanceof Error ? e.message : e));
@@ -103,6 +113,22 @@ export default function Projects() {
       setError("");
       await createItem(name, "task", project.id);
       setNewTask("");
+      await refresh();
+    } catch (e) {
+      report(e);
+    }
+  };
+
+  const addStep = async (event: Event, parent: Item) => {
+    event.preventDefault();
+    const project = selected();
+    const name = newStep().trim();
+    if (!project || !name) return;
+    try {
+      setError("");
+      await createItem(name, "task", project.id, parent.id);
+      setNewStep("");
+      setAddingUnder(null);
       await refresh();
     } catch (e) {
       report(e);
@@ -182,11 +208,14 @@ export default function Projects() {
           </form>
 
           <Show when={projects().length > 0} fallback={
-            <div class="border-y border-line py-4">
+            <div class="flex items-center gap-3 border-y border-line py-3">
+              <img src={projectArt} alt="" class="w-16 shrink-0 opacity-80" />
+              <div>
               <p class="text-[12px] font-medium text-ink-2">No projects yet.</p>
               <p class="mt-1 text-[11.5px] leading-relaxed text-ink-3">
                 Create one for a trip, a home project, or something you are learning. Add the next task when you are ready.
               </p>
+              </div>
             </div>
           }>
             <nav aria-label="Projects" class="border-t border-line">
@@ -263,25 +292,74 @@ export default function Projects() {
                 </button>
               </form>
 
-              <Show when={projectItems().length > 0} fallback={
-                <div class="border-y border-line py-4">
+              <Show when={rootItems().length > 0} fallback={
+                <div class="flex items-center gap-5 border-y border-line py-4">
+                  <img src={projectArt} alt="" class="w-24 shrink-0 opacity-75" />
+                  <div>
                   <p class="text-[12px] font-medium text-ink-2">Every project starts with one next step.</p>
                   <p class="mt-1 text-[11.5px] text-ink-3">It does not need to be the whole plan. Add what would help you begin.</p>
+                  </div>
                 </div>
               }>
                 <div class="border-t border-line">
-                  <For each={projectItems()}>
-                    {(item) => (
+                  <For each={rootItems()}>
+                    {(item) => {
+                      const children = () => childrenOf(item.id);
+                      const hasOpenChildren = () => children().some((child) => !child.is_completed);
+                      return (
+                      <div>
                       <ItemRow
                         item={item}
                         seconds={totals().get(item.id) ?? 0}
                         running={timer.taskId() === item.id && timer.status() === "running"}
-                        active={timer.taskId() === item.id && timer.status() !== "idle"}
+                        active={(timer.taskId() === item.id || children().some((child) => child.id === timer.taskId())) && timer.status() !== "idle"}
+                        startDisabled={children().some((child) => child.id === timer.taskId())}
                         onStart={() => void start(item.id)}
                         onComplete={(done) => void complete(item, done)}
                         onArchive={() => void archiveTask(item)}
+                        childCount={children().length}
+                        childrenOpen={isExpanded(item.id)}
+                        checkboxDisabled={!item.is_completed && hasOpenChildren()}
+                        onToggleChildren={() => setCollapsed((current) => {
+                          const next = new Set(current);
+                          if (isExpanded(item.id)) next.add(item.id); else next.delete(item.id);
+                          return next;
+                        })}
+                        onAddChild={!item.is_completed ? () => { setAddingUnder(item.id); setCollapsed((current) => { const next = new Set(current); next.delete(item.id); return next; }); } : undefined}
                       />
-                    )}
+                      <Show when={isExpanded(item.id)}>
+                        <div class="ml-7 border-l border-line pl-3">
+                          <For each={children()}>
+                            {(child) => (
+                              <ItemRow
+                                item={child}
+                                seconds={totals().get(child.id) ?? 0}
+                                running={timer.taskId() === child.id && timer.status() === "running"}
+                                active={timer.taskId() === child.id && timer.status() !== "idle"}
+                                onStart={() => void start(child.id)}
+                                onComplete={(done) => void complete(child, done)}
+                                onArchive={() => void archiveTask(child)}
+                              />
+                            )}
+                          </For>
+                          <Show when={addingUnder() === item.id}>
+                            <form class="flex min-h-10 items-center gap-2 border-b border-line" onSubmit={(event) => void addStep(event, item)}>
+                              <input
+                                class={`${field} h-8`}
+                                value={newStep()}
+                                onInput={(event) => setNewStep(event.currentTarget.value)}
+                                placeholder="Name this smaller step"
+                                aria-label={`Smaller step under ${item.name}`}
+                                autofocus
+                              />
+                              <button class="text-[11px] font-medium text-accent hover:text-ink" disabled={!newStep().trim()}>Add step</button>
+                              <button type="button" class="text-[11px] text-ink-3 hover:text-ink" onClick={() => setAddingUnder(null)}>Cancel</button>
+                            </form>
+                          </Show>
+                        </div>
+                      </Show>
+                      </div>
+                    );}}
                   </For>
                 </div>
               </Show>

@@ -1,4 +1,5 @@
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import { PhysicalPosition } from "@tauri-apps/api/dpi";
 import { listen } from "@tauri-apps/api/event";
 import { Dynamic } from "@solidjs/web";
 import IconPause from "~icons/lucide/pause";
@@ -75,12 +76,20 @@ export default function Pill() {
   const attachBehaviors = (el: HTMLDivElement) => {
     if (inApp()) {
       const win = getCurrentWindow();
+      let lastWidth = 0;
       const ro = new ResizeObserver((entries) => {
         for (const entry of entries) {
           const w = Math.ceil(entry.contentRect.width) + 16; // #pill-root padding
-          win
-            .setSize(new LogicalSize(w, PILL_HEIGHT))
-            .catch((e) => console.error("[pill] setSize failed:", e));
+          if (w === lastWidth) continue;
+          lastWidth = w;
+          void (async () => {
+            await win.setSize(new LogicalSize(w, PILL_HEIGHT));
+            const monitor = await win.currentMonitor();
+            const position = await win.outerPosition();
+            if (!monitor) return;
+            const x = monitor.position.x + Math.round((monitor.size.width - w * monitor.scaleFactor) / 2);
+            await win.setPosition(new PhysicalPosition(x, position.y));
+          })().catch((e) => console.error("[pill] resize failed:", e));
         }
       });
       ro.observe(el);

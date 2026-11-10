@@ -20,6 +20,8 @@ export interface TimerSnapshot {
   task_name?: string | null;
 }
 
+let sessionEventsStarted = false;
+
 export function formatElapsed(totalSecs: number): string {
   const h = Math.floor(totalSecs / 3600);
   const m = Math.floor((totalSecs % 3600) / 60);
@@ -71,6 +73,10 @@ export function createTimerStore() {
   if ("__TAURI_INTERNALS__" in window) {
     listen<TimerSnapshot>("timer://state", (e) => apply(e.payload)).catch(() => {});
     listen<TimerSnapshot>("timer://tick", (e) => apply(e.payload)).catch(() => {});
+    if (!sessionEventsStarted) {
+      sessionEventsStarted = true;
+      listen("sessions://changed", () => window.dispatchEvent(new Event("cadence:sessions-changed"))).catch(() => {});
+    }
     refresh().catch(() => {});
   }
 

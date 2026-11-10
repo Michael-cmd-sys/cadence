@@ -4,6 +4,7 @@ import IconActivity from "~icons/lucide/footprints";
 import IconFolder from "~icons/lucide/folders";
 import IconSettings from "~icons/lucide/settings-2";
 import IconSunrise from "~icons/lucide/sunrise";
+import ActiveSession from "./components/ActiveSession";
 import { paths } from "./paths";
 
 export default function App(props: RouteSectionProps) {
@@ -79,6 +80,7 @@ export default function App(props: RouteSectionProps) {
       </aside>
 
       <main class="min-w-0 flex-1 overflow-y-auto px-8 py-7 lg:px-10">
+        <ActiveSession />
         {props.children}
       </main>
     </div>
