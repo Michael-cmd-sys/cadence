@@ -1,8 +1,33 @@
 # 99 — Synthesis: from evidence to Cadence design decisions
 
 This file maps each verified finding in `docs/research/` to a concrete,
-current design decision for Cadence. Every row links back to real papers —
-see index in `README.md` and the theme files.
+target design decision for Cadence. These are not all shipped features, and
+the research does not establish that Cadence itself improves health or focus.
+The implementation status below separates the current product from the
+evidence-informed roadmap. Every row links back to the papers in the theme
+files and index in `README.md`.
+
+## Current implementation status
+
+| Area | Status | What the app does today |
+| --- | --- | --- |
+| A. Time awareness | Implemented | Manual task and activity timers, a live shell clock, a floating pill, and session history. Product effects have not been evaluated. |
+| B. Gentle interruption | Not implemented | There is no break-nudge engine. Pill expansion is timer feedback, not a break alert. |
+| C. Boundary-aware delivery | Not implemented | No user activity sensing or deferred notification delivery. |
+| D. Attention residue | Not implemented | No “still working?” or reschedule interaction because scheduled nudges do not exist yet. |
+| E. Structured cadence | Not implemented | No default or user-editable break schedule. The default interval remains an open question. |
+| F. Breaks and breathing | Partial | Optional one-minute paced breathing is available; stretch and hydration prompts are not. |
+| G. No guilt framing | Implemented in current copy | No streaks, missed-day scores, or screen-time morality. |
+| H. Social connection | Deferred | No relationship-based prompts; the synthesis explicitly defers these until scheduling exists. |
+| I. Flow protection | Deferred | No session-level nudge silencing because nudges are not implemented. |
+| J. GPUI evaluation | Deferred | Continue the Tauri prototype; compare native behavior and resource use before considering a rewrite. |
+| K. Everyday plans | Implemented in the current model | Tasks, projects, one level of subtasks, reusable activities, and tracked sessions. |
+
+The current implementation therefore follows the low-friction time-tracking,
+optional breathing, and non-judgmental copy decisions. It does not yet fulfill
+the research plan for scheduled breaks, attention-aware notifications, or
+flow controls. Those are incomplete product work, not evidence that reminders
+should be added without the unresolved cadence and deferral decisions.
 
 ---
 
@@ -47,7 +72,8 @@ see index in `README.md` and the theme files.
 
 - **Albulescu 2022:** micro-breaks ≤10 min reliably improve vigor/fatigue;
   longer breaks needed for true performance recovery on depleting tasks.
-- **Zaccaro 2018:** 30–60s of   paced slow breathing (~5–6 breaths/min, the literature's slow-breathing regime) measurably shifts autonomic state.
+- **Zaccaro 2018:** 30–60s of paced slow breathing (~5–6 breaths/min, the
+  literature's slow-breathing regime) measurably shifts autonomic state.
 - **Decision:** break options in v1: (1) stand & stretch prompt, (2) 30–60 s
   paced-breathing animation, (3) hydrate reminder; optionally "reach out"
   message anchor once schedule features stabilize.
@@ -112,11 +138,14 @@ see index in `README.md` and the theme files.
 
 ---
 
+## Decisions closed
+
+**Data storage (resolved):** SQLite in Tauri (Rust) is implemented, with
+versioned schema migrations. This is no longer an open question.
+
 ## Open questions for the next session (partner to answer or veto)
 
 1. Default nudge interval: 50 min? 75 min? 90 min? The evidence base doesn't
    dictate one number; it dictates *rhythm exists* and *breaks are bounded*.
 2. Genius-mode cap: if you silence nudges, when do they force-return? A hard
-   hard cap (e.g., 3h) vs none at all for MVP?
-3. Where does the dirt live — SQLite in Tauri (Rust), or JSON files first for
-   speed of iteration?
+   cap (e.g., 3h) vs none at all for MVP?

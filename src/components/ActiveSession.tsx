@@ -5,9 +5,8 @@ import IconPlay from "~icons/lucide/play";
 import IconStop from "~icons/lucide/square";
 import { createTimerStore, timerView } from "../timer";
 
-const timer = createTimerStore();
-
 export default function ActiveSession() {
+  const timer = createTimerStore();
   const toggle = () => timer.status() === "running" ? void timer.pause() : void timer.start();
 
   return (

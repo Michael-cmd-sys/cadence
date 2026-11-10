@@ -49,7 +49,7 @@ export default function App(props: RouteSectionProps) {
                   }`}
                   aria-current={active() ? "page" : "false"}
                 >
-                  <item.Icon width={15} height={15} strokeWidth={1.8} />
+                  <item.Icon width={15} height={15} stroke-width={1.8} />
                   {item.label}
                   <Show when={active()}>
                     <span class="ml-auto size-1.5 rounded-full bg-accent" aria-hidden="true" />
@@ -70,7 +70,7 @@ export default function App(props: RouteSectionProps) {
             }`}
             aria-current={location.pathname === paths.settings ? "page" : "false"}
           >
-            <IconSettings width={15} height={15} strokeWidth={1.8} />
+            <IconSettings width={15} height={15} stroke-width={1.8} />
             Settings
           </a>
           <p class="mt-3 px-2.5 text-[11px] leading-relaxed text-ink-3">

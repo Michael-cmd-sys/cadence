@@ -1,4 +1,4 @@
-import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import { currentMonitor, getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { PhysicalPosition } from "@tauri-apps/api/dpi";
 import { listen } from "@tauri-apps/api/event";
 import { Dynamic } from "@solidjs/web";
@@ -84,7 +84,7 @@ export default function Pill() {
           lastWidth = w;
           void (async () => {
             await win.setSize(new LogicalSize(w, PILL_HEIGHT));
-            const monitor = await win.currentMonitor();
+            const monitor = await currentMonitor();
             const position = await win.outerPosition();
             if (!monitor) return;
             const x = monitor.position.x + Math.round((monitor.size.width - w * monitor.scaleFactor) / 2);

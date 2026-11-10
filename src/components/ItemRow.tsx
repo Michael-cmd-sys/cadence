@@ -44,7 +44,7 @@ export default function ItemRow(props: {
           title={props.checkboxDisabled ? "Finish the smaller steps first" : props.active ? "Finish the timer before completing this task" : props.item.is_completed ? "Reopen task" : "Mark complete"}
           disabled={props.active || props.checkboxDisabled}
         >
-          <IconCheck width={12} height={12} strokeWidth={2.2} />
+          <IconCheck width={12} height={12} stroke-width={2.2} />
         </button>
       </Show>
       <span class={`min-w-0 flex-1 truncate text-[13.5px] ${props.item.is_completed ? "line-through" : ""}`}>
@@ -54,7 +54,7 @@ export default function ItemRow(props: {
         <button
           class="inline-flex h-7 shrink-0 items-center gap-1 rounded px-1.5 text-[10.5px] text-ink-3 transition-colors hover:bg-white/6 hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-accent-dim"
           onClick={props.onToggleChildren}
-          aria-expanded={props.childrenOpen}
+          aria-expanded={props.childrenOpen ? "true" : "false"}
           aria-label={`${props.childrenOpen ? "Hide" : "Show"} smaller steps for ${props.item.name}`}
         >
           <IconListTree width={12} height={12} />

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal, onCleanup } from "solid-js";
 
 export type TimerStatus = "idle" | "running" | "paused";
 
@@ -44,6 +44,8 @@ export function createTimerStore() {
   const [elapsed, setElapsed] = createSignal(0);
   const [taskId, setTaskId] = createSignal<number | null>(null);
   const [taskName, setTaskName] = createSignal<string | null>(null);
+  const unlisten: Array<() => void> = [];
+  let disposed = false;
 
   const apply = (snap: TimerSnapshot) => {
     setStatus(snap.status);
@@ -68,17 +70,28 @@ export function createTimerStore() {
   const stop = async () =>
     apply(await invoke<TimerSnapshot>("timer_stop"));
 
-  // Live updates from Rust (state changes + 4Hz tick while running).
+  // Live state changes and once-per-second ticks from Rust.
   // Guarded so plain `vite dev` in a browser doesn't crash.
   if ("__TAURI_INTERNALS__" in window) {
-    listen<TimerSnapshot>("timer://state", (e) => apply(e.payload)).catch(() => {});
-    listen<TimerSnapshot>("timer://tick", (e) => apply(e.payload)).catch(() => {});
+    for (const eventName of ["timer://state", "timer://tick"] as const) {
+      void listen<TimerSnapshot>(eventName, (e) => apply(e.payload))
+        .then((stop) => {
+          if (disposed) stop();
+          else unlisten.push(stop);
+        })
+        .catch(() => {});
+    }
     if (!sessionEventsStarted) {
       sessionEventsStarted = true;
       listen("sessions://changed", () => window.dispatchEvent(new Event("cadence:sessions-changed"))).catch(() => {});
     }
     refresh().catch(() => {});
   }
+
+  onCleanup(() => {
+    disposed = true;
+    for (const stop of unlisten) stop();
+  });
 
   const label = createMemo(() => formatElapsed(elapsed()));
 

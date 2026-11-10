@@ -210,7 +210,7 @@ function Home() {
             <button
               class="mt-3 flex items-center gap-2 text-[11.5px] text-ink-3 transition-colors hover:text-ink-2"
               onClick={() => setShowCompleted(!showCompleted())}
-              aria-expanded={showCompleted()}
+              aria-expanded={showCompleted() ? "true" : "false"}
             >
               <span class="font-mono">{completedTasks().length}</span>
               {showCompleted() ? "Hide finished tasks" : "See finished tasks"}

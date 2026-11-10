@@ -113,7 +113,11 @@ async fn timer_stop_impl(
 
 async fn create_session(db: &Db, task_id: i64) -> Result<(i64, String), String> {
     let mut conn = db.acquire().await.map_err(|e| format!("db: {e}"))?;
-    let row = sqlx::query("SELECT name, kind, is_archived, is_completed FROM tasks WHERE id = ?1")
+    let row = sqlx::query(
+        "SELECT t.name, t.kind, t.is_archived, t.is_completed, \
+                COALESCE(p.is_archived, 0) AS project_is_archived \
+         FROM tasks t LEFT JOIN projects p ON p.id = t.project_id WHERE t.id = ?1",
+    )
         .bind(task_id)
         .fetch_one(&mut *conn)
         .await
@@ -122,8 +126,12 @@ async fn create_session(db: &Db, task_id: i64) -> Result<(i64, String), String> 
     let kind: String = row.get("kind");
     let is_archived: i64 = row.get("is_archived");
     let is_completed: i64 = row.get("is_completed");
+    let project_is_archived: i64 = row.get("project_is_archived");
     if is_archived != 0 {
         return Err("That item has been archived.".into());
+    }
+    if project_is_archived != 0 {
+        return Err("That project has been archived.".into());
     }
     if kind == "task" && is_completed != 0 {
         return Err("That task is already complete.".into());
@@ -314,7 +322,7 @@ async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
         "SELECT t.id, t.name, t.kind, t.project_id, p.name, t.parent_id, t.is_archived, \
                 t.is_completed, t.created_at \
          FROM tasks t LEFT JOIN projects p ON p.id = t.project_id \
-         WHERE t.is_archived = 0 \
+         WHERE t.is_archived = 0 AND (t.project_id IS NULL OR p.is_archived = 0) \
          ORDER BY t.is_completed, t.created_at DESC",
     )
     .fetch_all(db.inner())
@@ -486,11 +494,18 @@ async fn project_archive(
             return Err("Finish the active session before archiving this project.".into());
         }
     }
+    let mut tx = db.begin().await.map_err(|e| format!("start project archive: {e}"))?;
+    sqlx::query("UPDATE tasks SET is_archived = 1 WHERE project_id = ?1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| format!("archive project tasks: {e}"))?;
     sqlx::query("UPDATE projects SET is_archived = 1 WHERE id = ?1")
         .bind(id)
-        .execute(db.inner())
+        .execute(&mut *tx)
         .await
         .map_err(|e| format!("archive project: {e}"))?;
+    tx.commit().await.map_err(|e| format!("finish project archive: {e}"))?;
     Ok(())
 }
 
@@ -559,14 +574,15 @@ fn cursor_in_rect(
 
 fn spawn_pill_hover(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(150));
         let mut last: Option<bool> = None;
         loop {
-            interval.tick().await;
             let Some(pill) = app.get_webview_window("pill") else {
+                tokio::time::sleep(Duration::from_secs(1)).await;
                 continue;
             };
             if !pill.is_visible().unwrap_or(false) {
+                last = None;
+                tokio::time::sleep(Duration::from_secs(1)).await;
                 continue;
             }
             let inside = match (
@@ -583,13 +599,14 @@ fn spawn_pill_hover(app: AppHandle) {
                 let _ = app.emit_to("pill", "pill://hover", inside.unwrap_or(false));
                 last = inside;
             }
+            tokio::time::sleep(Duration::from_millis(150)).await;
         }
     });
 }
 
 fn spawn_ticker(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(250));
+        let mut interval = tokio::time::interval(Duration::from_secs(1));
         loop {
             interval.tick().await;
             let snapshot = app
@@ -709,9 +726,13 @@ pub fn run() {
                         let size = monitor.size();
                         let scale = monitor.scale_factor();
                         let pill_w = 248.0 * scale;
-                        let x = (size.width as f64 - pill_w) / 2.0;
+                        let origin = monitor.position();
+                        let x = origin.x as f64 + (size.width as f64 - pill_w) / 2.0;
                         let _ = pill.set_position(tauri::Position::Physical(
-                            tauri::PhysicalPosition::new(x as i32, (12.0 * scale) as i32),
+                            tauri::PhysicalPosition::new(
+                                x as i32,
+                                origin.y + (12.0 * scale) as i32,
+                            ),
                         ));
                     }
                 }
