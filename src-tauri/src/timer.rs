@@ -1,5 +1,8 @@
 use std::time::Instant;
 
+const BREAK_INTERVAL_SECS: u64 = 75 * 60;
+const BREAK_DEFER_SECS: u64 = 30 * 60;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TimerStatus {
@@ -14,6 +17,14 @@ pub struct Snapshot {
     pub elapsed_secs: u64,
     pub task_id: Option<i64>,
     pub task_name: Option<String>,
+    pub break_due: bool,
+}
+
+#[derive(Debug)]
+enum BreakPrompt {
+    Off,
+    Waiting { at_elapsed_secs: u64 },
+    Due,
 }
 
 /// A live face: `Running` is the only state with a clock anchor, `Paused`
@@ -44,6 +55,7 @@ pub struct Timer {
     phase: Phase,
     session: Option<OpenSession>,
     last_task: Option<(i64, String)>,
+    break_prompt: BreakPrompt,
 }
 
 impl Default for Timer {
@@ -52,6 +64,7 @@ impl Default for Timer {
             phase: Phase::Idle,
             session: None,
             last_task: None,
+            break_prompt: BreakPrompt::Off,
         }
     }
 }
@@ -74,6 +87,7 @@ impl Timer {
             elapsed_secs,
             task_id: self.last_task.as_ref().map(|(id, _)| *id),
             task_name: self.last_task.as_ref().map(|(_, name)| name.clone()),
+            break_due: matches!(self.break_prompt, BreakPrompt::Due),
         }
     }
 
@@ -100,8 +114,17 @@ impl Timer {
             self.phase = Phase::Idle;
             self.last_task = Some((session.task_id, session.task_name.clone()));
             self.session = Some(session);
+            self.break_prompt = BreakPrompt::Waiting {
+                at_elapsed_secs: BREAK_INTERVAL_SECS,
+            };
         }
         self.run(now);
+    }
+
+    pub fn set_break_eligible(&mut self, eligible: bool) {
+        if !eligible {
+            self.break_prompt = BreakPrompt::Off;
+        }
     }
 
     pub fn pause(&mut self, now: Instant) {
@@ -128,7 +151,45 @@ impl Timer {
             } => accumulated_secs + now.saturating_duration_since(started_at).as_secs(),
             Phase::Paused { accumulated_secs } => accumulated_secs,
         };
-        self.session.take().map(|s| (s.id, worked_secs))
+        let session = self.session.take();
+        if session.is_some() {
+            self.break_prompt = BreakPrompt::Off;
+        }
+        session.map(|s| (s.id, worked_secs))
+    }
+
+    pub fn check_break_prompt(&mut self, now: Instant) -> bool {
+        if !self.is_running() {
+            return false;
+        }
+        let elapsed = self.snapshot(now).elapsed_secs;
+        if matches!(self.break_prompt, BreakPrompt::Waiting { at_elapsed_secs } if elapsed >= at_elapsed_secs)
+        {
+            self.break_prompt = BreakPrompt::Due;
+            return true;
+        }
+        false
+    }
+
+    pub fn defer_break_prompt(&mut self, now: Instant) -> Result<(), String> {
+        if !matches!(self.break_prompt, BreakPrompt::Due) {
+            return Err("There is no break prompt to defer.".into());
+        }
+        self.break_prompt = BreakPrompt::Waiting {
+            at_elapsed_secs: self.snapshot(now).elapsed_secs + BREAK_DEFER_SECS,
+        };
+        Ok(())
+    }
+
+    pub fn take_break(&mut self, now: Instant) -> Result<(), String> {
+        if !matches!(self.break_prompt, BreakPrompt::Due) {
+            return Err("There is no break prompt to accept.".into());
+        }
+        self.pause(now);
+        self.break_prompt = BreakPrompt::Waiting {
+            at_elapsed_secs: self.snapshot(now).elapsed_secs + BREAK_INTERVAL_SECS,
+        };
+        Ok(())
     }
 
     fn run(&mut self, now: Instant) {

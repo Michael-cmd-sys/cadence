@@ -12,10 +12,10 @@ files and index in `README.md`.
 | Area | Status | What the app does today |
 | --- | --- | --- |
 | A. Time awareness | Implemented | Manual task and activity timers, a live shell clock, a floating pill, and session history. Product effects have not been evaluated. |
-| B. Gentle interruption | Not implemented | There is no break-nudge engine. Pill expansion is timer feedback, not a break alert. |
-| C. Boundary-aware delivery | Not implemented | No user activity sensing or deferred notification delivery. |
-| D. Attention residue | Not implemented | No “still working?” or reschedule interaction because scheduled nudges do not exist yet. |
-| E. Structured cadence | Not implemented | No default or user-editable break schedule. The default interval remains an open question. |
+| B. Gentle interruption | Partial | After 75 minutes of task-linked active timer time, the pill offers a quiet breathing pause or a 30-minute defer. It is not modal and has no sound. |
+| C. Boundary-aware delivery | Not implemented | The schedule uses timer activity only; Cadence does not sense keyboard/mouse idle time or defer automatically to task boundaries. |
+| D. Attention residue | Partial | “Later · 30m” is a first-class action. There is no task-boundary detection. |
+| E. Structured cadence | Partial | The default is 75 minutes of active task time, followed by a 30-minute defer when selected. The cadence is not user-editable yet. |
 | F. Breaks and breathing | Partial | Optional one-minute paced breathing is available; stretch and hydration prompts are not. |
 | G. No guilt framing | Implemented in current copy | No streaks, missed-day scores, or screen-time morality. |
 | H. Social connection | Deferred | No relationship-based prompts; the synthesis explicitly defers these until scheduling exists. |
@@ -23,11 +23,11 @@ files and index in `README.md`.
 | J. GPUI evaluation | Deferred | Continue the Tauri prototype; compare native behavior and resource use before considering a rewrite. |
 | K. Everyday plans | Implemented in the current model | Tasks, projects, one level of subtasks, reusable activities, and tracked sessions. |
 
-The current implementation therefore follows the low-friction time-tracking,
-optional breathing, and non-judgmental copy decisions. It does not yet fulfill
-the research plan for scheduled breaks, attention-aware notifications, or
-flow controls. Those are incomplete product work, not evidence that reminders
-should be added without the unresolved cadence and deferral decisions.
+The current implementation therefore follows low-friction time tracking,
+optional breathing, a basic scheduled pause, and non-judgmental copy decisions.
+It does not fulfill the research plan for attention-aware delivery, user-edited
+cadence, or session-level flow controls. The 75-minute default is a product
+choice, not a value established by the cited studies.
 
 ---
 
@@ -50,23 +50,25 @@ should be added without the unresolved cadence and deferral decisions.
 
 - **Bailey & Konstan 2006:** deferral of seconds to a task boundary mitigates
   most disruption.
-- **Decision (v1 nudge engine):** check for recent user activity pause
-  (keyboard/mouse idle ≥ N seconds, or app focus change) *before* firing;
-  otherwise defer up to a cap, then fire with the gentle pattern anyway.
+- **Decision (current prototype):** a nudge follows 75 minutes of active,
+  task-linked timer time. Global keyboard/mouse idle and task-boundary sensing
+  are not implemented, so delivery is not attention-aware yet.
 
 ## D. Attention residue → "still working?" is a first-class button
 
 - **Leroy 2009:** unfinished tasks follow you; switching mid-task is costly.
-- **Decision:** the nudge offers "still heads-down — re-schedule me in 30 min"
-  as a first-class option, so dismissing ≠ abandoning.
+- **Decision:** the nudge offers "Later · 30m" as a first-class option, so
+  dismissing it does not require abandoning the task. Boundary-aware deferral
+  remains future work.
 
 ## E. Structured cadence → opinionated defaults with a rhythm users can edit
 
 - **Biwer 2023:** externally structured break cadence beat self-regulation on
   fatigue/mood and equalled it on task completion.
-- **Decision:** Cadence ships with an opinionated default rhythm (TBD with you,
-  e.g., nudge every ~50–75 min of unbroken work) rather than making you dream
-  up your own schedule; settings exist but defaults are the product.
+- **Decision:** the prototype uses a 75-minute default rhythm, selected with
+  the collaborator. Deferring a prompt moves it 30 minutes. An editable setting
+  is not implemented yet, and the cited study does not establish 75 minutes as
+  the optimal interval.
 
 ## F. Micro-breaks & breath → what the break actually is
 
@@ -145,7 +147,5 @@ versioned schema migrations. This is no longer an open question.
 
 ## Open questions for the next session (partner to answer or veto)
 
-1. Default nudge interval: 50 min? 75 min? 90 min? The evidence base doesn't
-   dictate one number; it dictates *rhythm exists* and *breaks are bounded*.
-2. Genius-mode cap: if you silence nudges, when do they force-return? A hard
+1. Genius-mode cap: if you silence nudges, when do they return? A hard
    cap (e.g., 3h) vs none at all for MVP?

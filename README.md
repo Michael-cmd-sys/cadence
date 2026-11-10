@@ -19,6 +19,11 @@ make room for. There is no account, required schedule, or streak to maintain.
 5. Open **Take a quiet minute** from Activities for six slow, guided breaths.
    It is optional, and you can stop at any time.
 
+After 75 minutes of active tracking on a task, the floating pill offers a quiet
+pause. **Breathe** pauses the task timer and opens the guide; **Later · 30m**
+reschedules the prompt. Cadence does not monitor keyboard or mouse activity,
+and the prompt never forces a break.
+
 Today shows the time logged during the current day. Task and activity rows
 show their total tracked time across sessions. Projects collect the time from
 their tasks.

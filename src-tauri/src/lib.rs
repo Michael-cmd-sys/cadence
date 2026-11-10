@@ -56,12 +56,15 @@ async fn timer_start_impl(
 
     let adopt = match target {
         Some(id) if inner.lock().unwrap().open_session_id().is_none() => {
-            let (session_id, task_name) = create_session(db, id).await?;
-            Some(OpenSession {
-                id: session_id,
-                task_id: id,
-                task_name,
-            })
+            let (session_id, task_name, break_eligible) = create_session(db, id).await?;
+            Some((
+                OpenSession {
+                    id: session_id,
+                    task_id: id,
+                    task_name,
+                },
+                break_eligible,
+            ))
         }
         _ => None,
     };
@@ -70,7 +73,12 @@ async fn timer_start_impl(
     let now = Instant::now();
     let snap = {
         let mut g = inner.lock().unwrap();
-        g.start(now, adopt);
+        if let Some((session, break_eligible)) = adopt {
+            g.start(now, Some(session));
+            g.set_break_eligible(break_eligible);
+        } else {
+            g.start(now, None);
+        }
         g.snapshot(now)
     };
     if new_session {
@@ -111,7 +119,7 @@ async fn timer_stop_impl(
     Ok(snap)
 }
 
-async fn create_session(db: &Db, task_id: i64) -> Result<(i64, String), String> {
+async fn create_session(db: &Db, task_id: i64) -> Result<(i64, String, bool), String> {
     let mut conn = db.acquire().await.map_err(|e| format!("db: {e}"))?;
     let row = sqlx::query(
         "SELECT t.name, t.kind, t.is_archived, t.is_completed, \
@@ -147,7 +155,7 @@ async fn create_session(db: &Db, task_id: i64) -> Result<(i64, String), String> 
     .execute(&mut *conn)
     .await
     .map_err(|e| format!("insert session: {e}"))?;
-    Ok((result.last_insert_rowid(), name))
+    Ok((result.last_insert_rowid(), name, kind == "task"))
 }
 
 async fn finalize_session(db: &Db, session_id: i64, worked_secs: u64) -> Result<(), String> {
@@ -221,6 +229,36 @@ async fn timer_start(
 #[tauri::command]
 async fn timer_pause(app: AppHandle, inner: State<'_, Mutex<Timer>>) -> Result<Snapshot, String> {
     Ok(timer_pause_impl(&app, &inner).await)
+}
+
+#[tauri::command]
+async fn timer_defer_break(
+    app: AppHandle,
+    inner: State<'_, Mutex<Timer>>,
+) -> Result<Snapshot, String> {
+    let snap = {
+        let mut timer = inner.lock().unwrap();
+        timer.defer_break_prompt(Instant::now())?;
+        timer.snapshot(Instant::now())
+    };
+    let _ = app.emit("timer://state", snap.clone());
+    Ok(snap)
+}
+
+#[tauri::command]
+async fn timer_take_break(
+    app: AppHandle,
+    inner: State<'_, Mutex<Timer>>,
+) -> Result<Snapshot, String> {
+    let snap = {
+        let mut timer = inner.lock().unwrap();
+        timer.take_break(Instant::now())?;
+        timer.snapshot(Instant::now())
+    };
+    let _ = app.emit("timer://state", snap.clone());
+    show_window(&app, "main");
+    let _ = app.emit_to("main", "break://breathe", ());
+    Ok(snap)
 }
 
 #[tauri::command]
@@ -609,13 +647,20 @@ fn spawn_ticker(app: AppHandle) {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
         loop {
             interval.tick().await;
-            let snapshot = app
-                .try_state::<Mutex<Timer>>()
-                .map(|s| s.lock().unwrap().snapshot(Instant::now()));
-            if let Some(snap) = snapshot
-                && snap.status == TimerStatus::Running {
-                    let _ = app.emit("timer://tick", snap);
+            let snapshot = app.try_state::<Mutex<Timer>>().map(|state| {
+                let mut timer = state.lock().unwrap();
+                let now = Instant::now();
+                let became_due = timer.check_break_prompt(now);
+                (timer.snapshot(now), became_due)
+            });
+            if let Some((snap, became_due)) = snapshot
+                && snap.status == TimerStatus::Running
+            {
+                let _ = app.emit("timer://tick", snap);
+                if became_due {
+                    let _ = app.emit("break://due", ());
                 }
+            }
         }
     });
 }
@@ -750,6 +795,8 @@ pub fn run() {
             timer_get_state,
             timer_start,
             timer_pause,
+            timer_defer_break,
+            timer_take_break,
             timer_stop,
             item_create,
             item_list,

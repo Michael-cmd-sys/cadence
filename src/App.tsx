@@ -1,5 +1,6 @@
-import { For, Show } from "solid-js";
-import { useLocation, type RouteSectionProps } from "@solidjs/router";
+import { For, Show, onCleanup } from "solid-js";
+import { useLocation, useNavigate, type RouteSectionProps } from "@solidjs/router";
+import { listen } from "@tauri-apps/api/event";
 import IconActivity from "~icons/lucide/footprints";
 import IconFolder from "~icons/lucide/folders";
 import IconSettings from "~icons/lucide/settings-2";
@@ -9,6 +10,13 @@ import { paths } from "./paths";
 
 export default function App(props: RouteSectionProps) {
   const location = useLocation();
+  const navigate = useNavigate();
+  let unlisten: (() => void) | undefined;
+  let disposed = false;
+  void listen("break://breathe", () => navigate(paths.breathe))
+    .then((stop) => { if (disposed) stop(); else unlisten = stop; })
+    .catch(() => {});
+  onCleanup(() => { disposed = true; unlisten?.(); });
   const navItems = [
     { href: paths.today, label: "Today", Icon: IconSunrise },
     { href: paths.projects, label: "Projects", Icon: IconFolder },

@@ -18,6 +18,7 @@ export interface TimerSnapshot {
   elapsed_secs: number;
   task_id?: number | null;
   task_name?: string | null;
+  break_due: boolean;
 }
 
 let sessionEventsStarted = false;
@@ -44,6 +45,7 @@ export function createTimerStore() {
   const [elapsed, setElapsed] = createSignal(0);
   const [taskId, setTaskId] = createSignal<number | null>(null);
   const [taskName, setTaskName] = createSignal<string | null>(null);
+  const [breakDue, setBreakDue] = createSignal(false);
   const unlisten: Array<() => void> = [];
   let disposed = false;
 
@@ -52,6 +54,7 @@ export function createTimerStore() {
     setElapsed(snap.elapsed_secs);
     setTaskId(snap.task_id ?? null);
     setTaskName(snap.task_name ?? null);
+    setBreakDue(snap.break_due);
   };
 
   const refresh = async () => {
@@ -69,6 +72,10 @@ export function createTimerStore() {
     apply(await invoke<TimerSnapshot>("timer_pause"));
   const stop = async () =>
     apply(await invoke<TimerSnapshot>("timer_stop"));
+  const deferBreak = async () =>
+    apply(await invoke<TimerSnapshot>("timer_defer_break"));
+  const takeBreak = async () =>
+    apply(await invoke<TimerSnapshot>("timer_take_break"));
 
   // Live state changes and once-per-second ticks from Rust.
   // Guarded so plain `vite dev` in a browser doesn't crash.
@@ -95,7 +102,7 @@ export function createTimerStore() {
 
   const label = createMemo(() => formatElapsed(elapsed()));
 
-  return { status, elapsed, taskId, taskName, label, refresh, start, pause, stop };
+  return { status, elapsed, taskId, taskName, breakDue, label, refresh, start, pause, stop, deferBreak, takeBreak };
 }
 
 export type TimerStore = ReturnType<typeof createTimerStore>;

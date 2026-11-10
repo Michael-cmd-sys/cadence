@@ -39,13 +39,23 @@ export default function Pill() {
   const [attn, setAttn] = createSignal(false);
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
   let attnTimer: ReturnType<typeof setTimeout> | undefined;
+  let disposed = false;
+  const unlisten: Array<() => void> = [];
   const clearPending = () => {
     clearTimeout(leaveTimer);
     clearTimeout(attnTimer);
   };
-  onCleanup(clearPending);
+  onCleanup(() => {
+    disposed = true;
+    clearPending();
+    for (const stop of unlisten) stop();
+  });
+  const rememberListener = (stop: () => void) => {
+    if (disposed) stop();
+    else unlisten.push(stop);
+  };
 
-  const expanded = createMemo(() => hover() || attn());
+  const expanded = createMemo(() => hover() || attn() || timer.breakDue());
 
   const pulse = () => {
     clearTimeout(attnTimer);
@@ -66,6 +76,17 @@ export default function Pill() {
     if (!inApp()) return;
     void getCurrentWindow().setIgnoreCursorEvents(ignored).catch(() => {});
   };
+  createEffect(
+    () => ({ due: timer.breakDue(), hovering: hover() }),
+    ({ due, hovering }) => {
+      if (due) {
+        clearTimeout(leaveTimer);
+        setClickThrough(false);
+      } else {
+        setClickThrough(!hovering);
+      }
+    },
+  );
   const applyHover = (on: boolean) => {
     clearTimeout(leaveTimer);
     if (on) setClickThrough(false);
@@ -96,9 +117,12 @@ export default function Pill() {
       onCleanup(() => ro.disconnect());
 
       win.setIgnoreCursorEvents(true).catch(() => {});
-      void listen<boolean>("pill://hover", (e) => applyHover(e.payload)).catch(
-        () => {},
-      );
+      void listen<boolean>("pill://hover", (e) => applyHover(e.payload))
+        .then(rememberListener)
+        .catch(() => {});
+      void listen("break://due", pulse)
+        .then(rememberListener)
+        .catch(() => {});
     }
     el.addEventListener("mouseenter", () => applyHover(true));
     el.addEventListener("mouseleave", () => {
@@ -129,9 +153,9 @@ export default function Pill() {
       ref={attachBehaviors}
       class="relative flex h-10 w-max cursor-grab items-center gap-2.5 overflow-hidden rounded-full border border-white/10 bg-raised/94 py-0 pr-2 pl-3 text-ink shadow-[0_1px_2px_rgba(0,0,0,0.4),0_8px_24px_rgba(0,0,0,0.5)] antialiased active:cursor-grabbing"
       onMouseDown={beginDrag}
-      role="status"
+      role={timer.breakDue() ? "group" : "status"}
       aria-live="off"
-      aria-label={`Cadence timer, ${view().label}, ${timer.label()}`}
+      aria-label={timer.breakDue() ? "Break reminder" : `Cadence timer, ${view().label}, ${timer.label()}`}
     >
       <span
         class={`size-1.5 shrink-0 rounded-full transition-colors duration-200 ${dotFor[timer.status()]} ${
@@ -146,56 +170,54 @@ export default function Pill() {
         </span>
       </span>
 
-      <span
-        aria-hidden={expanded() ? "false" : "true"}
-        class={`flex shrink-0 items-baseline gap-1.5 ${revealBase} ${expanded() ? "opacity-100 max-w-80" : "opacity-0 max-w-0"}`}
-      >
-        <Show when={timer.taskName()}>
+      <Show when={timer.breakDue()} fallback={
+        <>
           <span
-            class="max-w-36 truncate text-xs leading-4 font-medium text-ink-2"
-            title={timer.taskName() ?? undefined}
+            class={`flex min-w-0 shrink-0 items-baseline gap-1.5 ${revealBase} ${expanded() ? "opacity-100 max-w-40" : "opacity-0 max-w-0"}`}
+            aria-hidden={expanded() ? "false" : "true"}
           >
-            {timer.taskName()}
+            <Show when={timer.taskName()} fallback={<span class="text-xs leading-4 font-medium whitespace-nowrap text-ink-2">{view().label}</span>}>
+              <span class="max-w-36 truncate text-xs leading-4 font-medium text-ink-2" title={timer.taskName() ?? undefined}>
+                {timer.taskName()}
+              </span>
+            </Show>
           </span>
-        </Show>
-        {!timer.taskName() && (
-          <span class="text-xs leading-4 font-medium whitespace-nowrap text-ink-2">
-            {view().label}
+          <span class={`flex items-center ${revealBase} ${expanded() ? "opacity-100 max-w-24" : "opacity-0 max-w-0"}`} aria-hidden={expanded() ? "false" : "true"}>
+            <span class="mr-1.5 h-5 w-px bg-white/12" aria-hidden="true" />
+            <button class={pillBtn} onClick={primary} title={view().primary} aria-label={view().primary} tabindex={expanded() ? 0 : -1}>
+              <Dynamic component={iconFor[view().icon]} width={14} height={14} class="fill-current" />
+            </button>
+            <Show when={timer.status() !== "idle"}>
+              <button class={pillBtn} onClick={() => void timer.stop()} title="End session" aria-label="End session" tabindex={expanded() ? 0 : -1}>
+                <IconStop width={12} height={12} class="fill-current" />
+              </button>
+            </Show>
           </span>
-        )}
-      </span>
-
-      <span
-        aria-hidden={expanded() ? "false" : "true"}
-        class={`flex items-center ${revealBase} ${expanded() ? "opacity-100 max-w-80" : "opacity-0 max-w-0"}`}
-      >
-        <span class="mr-1.5 h-5 w-px bg-white/12" aria-hidden="true" />
+        </>
+      }>
+        <span class="h-5 w-px shrink-0 bg-white/12" aria-hidden="true" />
+        <span class="shrink-0 text-[11.5px] font-medium text-ink-2">A short pause?</span>
+        <button
+          class="h-7 shrink-0 rounded-full bg-accent px-2.5 text-[10.5px] font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-accent-dim"
+          onClick={() => void timer.takeBreak().catch(() => {})}
+        >
+          Breathe
+        </button>
+        <button
+          class="h-7 shrink-0 rounded-full px-2 text-[10.5px] font-medium text-ink-3 transition-colors hover:bg-white/8 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-dim"
+          onClick={() => void timer.deferBreak().catch(() => {})}
+        >
+          Later · 30m
+        </button>
         <button
           class={pillBtn}
-          onClick={primary}
-          title={view().primary}
-          aria-label={view().primary}
-            tabindex={expanded() ? 0 : -1}
+          onClick={() => void timer.stop()}
+          title="End session"
+          aria-label="End session"
         >
-          <Dynamic
-            component={iconFor[view().icon]}
-            width={14}
-            height={14}
-            class="fill-current"
-          />
+          <IconStop width={12} height={12} class="fill-current" />
         </button>
-        <Show when={timer.status() !== "idle"}>
-          <button
-            class={pillBtn}
-            onClick={() => void timer.stop()}
-            title="End session"
-            aria-label="End session"
-          tabindex={expanded() ? 0 : -1}
-          >
-            <IconStop width={12} height={12} class="fill-current" />
-          </button>
-        </Show>
-      </span>
+      </Show>
 
     </div>
   );
