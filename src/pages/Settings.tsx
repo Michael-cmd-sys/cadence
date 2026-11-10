@@ -1,6 +1,7 @@
 import IconDatabase from "~icons/lucide/database";
 import IconMonitor from "~icons/lucide/monitor";
 import IconShield from "~icons/lucide/shield-check";
+import packageJson from "../../package.json";
 
 function Settings() {
   return (
@@ -46,7 +47,7 @@ function Settings() {
         </div>
       </section>
 
-      <p class="mt-8 font-mono text-[10.5px] text-ink-3">Cadence 0.2.0</p>
+      <p class="mt-8 font-mono text-[10.5px] text-ink-3">Cadence {packageJson.version}</p>
     </section>
   );
 }
