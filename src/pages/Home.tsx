@@ -9,7 +9,6 @@ import { paths } from "../router";
 import { createTimerStore, formatElapsed, humanDuration, timerView } from "../timer";
 import { archiveTask, clockFromEpoch, createTask, listTasks, todaySessions } from "../tasks";
 import type { SessionRow, TaskRow } from "../tasks";
-import emptyCanvas from "../assets/empty-canvas.svg";
 
 const dotFor = {
   idle: "bg-ink-3",
@@ -205,17 +204,21 @@ function Home() {
           >
             Breathe
           </a>
-          <p class="font-mono text-[11.5px] text-ink-3">
-          {today}
-          <Show when={sessions().length > 0}>
-            {" "}
-            · {sessions().length}{" "}
-            {sessions().length === 1 ? "session" : "sessions"} ·{" "}
-            {humanDuration(dayTotal())} focused
-          </Show>
-          </p>
+          <p class="font-mono text-[11.5px] text-ink-3">{today}</p>
         </div>
       </header>
+
+      <div class="mt-5 flex items-end justify-between border-b border-line px-2 pb-4">
+        <div>
+          <p class={label}>Focused today</p>
+          <p class="mt-1 font-mono text-[32px] leading-none font-medium tracking-[-0.03em] text-ink">
+            {humanDuration(dayTotal())}
+          </p>
+        </div>
+        <p class="pb-0.5 text-[12px] text-ink-3">
+          {sessions().length} {sessions().length === 1 ? "session" : "sessions"}
+        </p>
+      </div>
 
       <Show when={timer.status() !== "idle"}>
         <div class="mt-5 flex items-center gap-4 rounded-xl border border-line bg-raised px-4 py-3">
@@ -265,12 +268,10 @@ function Home() {
                 aria-label="New task name"
               />
             </form>
-            <div class="flex flex-1 flex-col items-center justify-center gap-1 px-2 pb-6 text-center">
-              <img src={emptyCanvas} alt="" aria-hidden="true" class="w-60" />
-              <p class="mt-3 text-[13.5px] font-medium text-ink-2">No tasks yet</p>
-              <p class="max-w-[36ch] text-[13px] leading-relaxed text-ink-3">
-                Name your first task above, press Enter, then press play —
-                the clock starts and today's log writes itself.
+            <div class="mt-5 border-l border-line-strong py-1 pl-3">
+              <p class="text-[13.5px] font-medium text-ink-2">A clear day, so far.</p>
+              <p class="mt-1 text-[13px] leading-relaxed text-ink-3">
+                Add one task above. Start it when you’re ready; Cadence will keep the time for you.
               </p>
             </div>
           </section>
