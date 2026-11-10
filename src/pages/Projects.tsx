@@ -16,7 +16,7 @@ import {
 } from "../tasks";
 import type { ItemRow as Item, ProjectRow, SessionRow } from "../tasks";
 import { createTimerStore, humanDuration } from "../timer";
-import projectArt from "../assets/empty-project.svg";
+import projectArt from "../assets/empty-project-steps.svg";
 
 const field =
   "h-9 min-w-0 flex-1 bg-transparent px-2.5 text-[12.5px] text-ink outline-none placeholder:text-ink-3";
@@ -179,7 +179,7 @@ export default function Projects() {
   };
 
   return (
-    <section class="mx-auto max-w-6xl">
+    <section class="max-w-6xl">
       <header class="mb-7">
         <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">For things with a few steps</p>
         <h1 class="mt-1 text-[25px] font-semibold tracking-[-0.025em] text-ink">Projects</h1>

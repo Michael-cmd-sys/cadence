@@ -7,7 +7,7 @@ import type { ItemRow as Item, SessionRow } from "../tasks";
 import { clockFromEpoch } from "../tasks";
 import { paths } from "../paths";
 import { createTimerStore, formatElapsed, humanDuration } from "../timer";
-import activityArt from "../assets/empty-activity.svg";
+import activityArt from "../assets/empty-activity-rhythm.svg";
 
 const field =
   "h-10 min-w-0 flex-1 bg-transparent px-3 text-[13px] text-ink outline-none placeholder:text-ink-3";
@@ -97,7 +97,7 @@ export default function Activities() {
   };
 
   return (
-    <section class="mx-auto max-w-6xl">
+    <section class="max-w-6xl">
       <header class="mb-7">
         <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Things you do more than once</p>
         <h1 class="mt-1 text-[25px] font-semibold tracking-[-0.025em] text-ink">Activities</h1>

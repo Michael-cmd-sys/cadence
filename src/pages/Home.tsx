@@ -5,7 +5,7 @@ import { archiveItem, completeTask, createItem, itemTimeTotals, listItems, listP
 import type { ItemRow as Item, ProjectRow, SessionRow } from "../tasks";
 import { clockFromEpoch } from "../tasks";
 import { createTimerStore, formatElapsed, humanDuration } from "../timer";
-import taskArt from "../assets/empty-project.svg";
+import taskArt from "../assets/empty-today.svg";
 
 const field =
   "h-10 min-w-0 flex-1 bg-transparent px-3 text-[13.5px] text-ink outline-none placeholder:text-ink-3";
@@ -122,7 +122,7 @@ function Home() {
   };
 
   return (
-    <section class="mx-auto max-w-6xl">
+    <section class="max-w-6xl">
       <header class="mb-7 flex items-end justify-between gap-6">
         <div>
           <p class="text-[12px] text-ink-3">{date}</p>

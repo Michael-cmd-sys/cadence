@@ -57,7 +57,7 @@ export default function Breathe() {
   const breath = createMemo(() => Math.min(6, Math.floor(elapsedMs() / CYCLE_MS) + 1));
 
   return (
-    <section class="mx-auto max-w-5xl">
+    <section class="max-w-5xl">
       <header>
         <a href={paths.activities} class="inline-flex items-center gap-1.5 text-[11.5px] text-ink-3 transition-colors hover:text-ink-2">
           <IconArrowLeft width={13} height={13} />

@@ -6,7 +6,7 @@ import packageJson from "../../package.json";
 
 function Settings() {
   return (
-    <section class="mx-auto max-w-3xl">
+    <section class="max-w-3xl">
       <header class="mb-8">
         <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">App preferences</p>
         <h1 class="mt-1 text-[25px] font-semibold tracking-[-0.025em] text-ink">Settings</h1>

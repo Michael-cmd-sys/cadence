@@ -55,6 +55,5 @@ manifests by the release workflow.
 Enable **Allow GitHub Actions to create and approve pull requests** in the
 repository's Actions settings so the workflow can open its release pull request.
 
-The empty-state artwork is from [unDraw](https://undraw.co), recolored to
-Cadence's amber accent: [To Do App](https://undraw.co/illustration/to-do-app_esjl)
-and [Activity tracker](https://undraw.co/illustration/activity-tracker_3o6r).
+Empty states use small, original SVG cues for a next task, nested project steps,
+and repeated activity sessions, drawn in Cadence's dark palette and amber accent.
