@@ -80,6 +80,19 @@ see index in `README.md` and the theme files.
   ("genius mode" — extended self-approved delay, e.g., 2h cap) — respecting
   flow without abandoning the body/humans entirely.
 
+## J. Native UI framework → evaluate GPUI after the Tauri prototype
+
+- **Question:** could a native Rust UI better support Cadence's low-distraction
+  pill while using fewer resources than the current Tauri shell?
+- **Decision:** keep building the prototype in Tauri. Schedule a small GPUI
+  spike before considering a rewrite; GPU acceleration alone does not establish
+  lower idle resource use, and GPUI remains pre-1.0 and actively developed.
+- **Evaluation:** compare equivalent idle and active states on the same machine
+  for resident memory, idle CPU, wakeups, startup time, input latency, and
+  bundle size. Verify always-on-top, transparent/click-through behavior, and
+  Wayland/X11 support for the pill before deciding whether a broader migration
+  has value.
+
 ---
 
 ## Open questions for the next session (partner to answer or veto)
