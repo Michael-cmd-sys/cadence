@@ -28,29 +28,46 @@ People with several self-directed responsibilities can struggle to:
 
 This is a hypothesis to test. It is not yet established that all these problems are equally important, or that one application should solve all of them in its first release.
 
-## 2. Intended audience — deliberately unresolved
+## 2. Intended audience — clarified working direction
 
-The initial audience has not yet been selected. The following are research segments, not final personas or marketing claims.
+Cadence is primarily intended for **independent creators, builders, and researchers**: people pursuing work of their own who have meaningful autonomy over what they work on, but limited control over all the demands on their time.
 
-1. **University students:** balancing coursework, independent study, deadlines, exams, and personal responsibilities.
-2. **Knowledge workers and software developers:** managing self-directed tasks, projects, deep work, meetings, and interruptions.
-3. **People with varied or irregular schedules:** managing household responsibilities, personal projects, learning, care work, or shifting commitments.
+Examples include:
 
-These groups may share a need for better time awareness, but their planning constraints differ. For example, a student may plan around classes and assignment deadlines; a developer may plan around meetings and project work; someone with an irregular schedule may not be able to commit to fixed blocks far in advance.
+- Indie software developers and makers.
+- Independent writers, designers, artists, and other creators.
+- Solo founders and people building personal ventures.
+- Independent or self-directed researchers.
+- People balancing several substantial self-directed pursuits, such as research, learning, writing, and building.
 
-### Audience decision to make
+This is not primarily an employee activity-monitoring or organisational workforce-management product. Cadence is for an individual managing their own commitments and deciding how to use their available time.
 
-Choose one primary initial audience for validation, while keeping the underlying product model general enough not to encode unnecessary assumptions about that group.
+### 2.1 The defining tension
 
-Do not choose an audience merely because it is familiar or convenient. Compare:
+The intended user has goals and projects they want to advance, but their working time competes with ordinary life: errands, household responsibilities, relationships, appointments, fatigue, interruptions, and unexpected events.
 
-- How frequently the problem occurs.
-- How painful the current workaround is.
-- Whether the proposed workflow fits their actual day.
-- Whether they would use both planning and time tracking.
-- Whether the application offers a meaningful advantage over their existing tools.
+The problem is therefore not simply "how do I track my work?" It is closer to:
 
-**Current position:** no primary audience has been confirmed.
+**How do I make deliberate, sustainable progress on the things that matter to me when my available time is limited and everyday life keeps changing the plan?**
+
+Two related needs are emerging:
+
+1. **Protecting time and attention:** making room for self-directed work and returning to it when life interrupts.
+2. **Distributing time across pursuits:** avoiding the tendency for one project or responsibility to consume all available time while other important pursuits are neglected.
+
+The user should decide what balance means. Cadence should not assume that every pursuit deserves equal time, or that a mathematically even allocation is inherently desirable.
+
+### 2.2 Initial user scenarios
+
+A useful starting scenario is an independent creator with one major project alongside other important responsibilities. Another is a researcher or maker maintaining several substantial pursuits that all need some attention over time.
+
+These are initial scenarios to validate, not rigid persona definitions. We have not yet established whether the typical user has one dominant project or several similarly important pursuits.
+
+### 2.3 Audience boundary
+
+People in other groups may still benefit where their workflow overlaps, but they are not the primary design target simply because they also have tasks. In particular, organisational workforce monitoring, employee utilisation reporting, team capacity planning, and managerial oversight are outside the intended initial scope.
+
+**Current position:** independent creators/builders and self-directed researchers are the leading audience. The exact balance between single-primary-project and multiple-pursuit workflows remains open.
 
 ## 3. Product positioning question
 
@@ -59,7 +76,7 @@ Two possible centres of gravity need to be distinguished:
 - **Planning-first:** Cadence helps users decide what to do and when; time tracking evaluates how the plan went.
 - **Time-awareness-first:** Cadence helps users understand where time goes; planning provides the structure for making that awareness actionable.
 
-The current product direction leans toward time awareness as the differentiator, supported by intentional planning. This remains an open positioning hypothesis, not a final decision.
+The current product direction leans toward time awareness as the differentiator, supported by intentional planning. For the intended audience, that awareness must cover both focused work and the way available time is distributed across meaningful pursuits. This remains an open positioning hypothesis, not a final decision.
 
 A useful test is whether users would still find Cadence valuable if they already had a task manager, but lacked a trustworthy way to compare intended time with actual time.
 
@@ -91,7 +108,7 @@ This is useful groundwork for Cadence's humane interaction philosophy, interrupt
 | Personal informatics | How should collected data become understandable reflection and action? | Daily/weekly insights, history |
 | Motivation and behaviour | Which forms of feedback support autonomy without creating guilt or reward-chasing? | Feedback, animations, possible gamification |
 | UX and accessibility | How can dense plans and time information remain usable and accessible? | Interaction design, visual hierarchy, motion |
-| Contextual diversity | How do planning constraints differ across student, professional, and irregular schedules? | Audience choice, defaults, assumptions |
+| Independent-work context | How do independent creators and researchers balance self-directed work with domestic, social, and other life commitments? How do single-project and multi-pursuit workflows differ? | Audience validation, defaults, planning and recovery assumptions |
 
 For each new source, record its full bibliographic details, source link, study context, method, main finding, limitations, and the specific Cadence question it informs. Distinguish evidence from interpretation. Do not translate a finding directly into a feature without considering its context and limitations.
 
@@ -123,7 +140,7 @@ The purpose is not to copy feature lists. Identify unmet needs, trade-offs, and 
 
 The MVP should validate one coherent loop:
 
-**Capture work → choose focus → allocate time → track what happens → reflect → adjust the next plan.**
+**Capture meaningful pursuits and commitments → choose focus → allocate available time → track what happens → reflect on the distribution → adjust the next plan.**
 
 ### 5.1 Core capabilities
 
@@ -134,6 +151,7 @@ The MVP should validate one coherent loop:
 - Distinguish a planned work date from a genuine deadline.
 - Keep importance/priority optional rather than requiring users to classify every task.
 - Allow the user to choose a main focus for the day.
+- Make it possible to see and deliberately distribute time across multiple meaningful pursuits without imposing equal allocations.
 
 #### B. Planning and timeboxes
 
@@ -154,6 +172,7 @@ The MVP should validate one coherent loop:
 #### D. Today and recovery
 
 - Show the selected daily focus and relevant planned commitments.
+- Help the user see which pursuits are receiving time and which may be getting crowded out, without prescribing what a balanced life should look like.
 - Distinguish a missed planned work date from an overdue deadline.
 - Keep unfinished work available without forcing a backlog-cleanup ritual.
 - Offer clear next actions such as resume, reschedule, break down, dismiss from the current view, or abandon.
@@ -222,6 +241,7 @@ Test the product model on paper before building the screens or database around i
 8. **Changing focus:** The user changes the day's main focus. Existing commitments and tracked sessions must remain intact.
 9. **Irregular day:** The user has interruptions and responsibilities that make fixed scheduling unrealistic.
 10. **Restart/recovery:** The application or machine closes while a timer is active. The user must be able to understand and resolve the recovered state.
+11. **Competing pursuits:** One project repeatedly consumes the time intended for research, learning, or another meaningful pursuit. What history or reflection would help the user notice and choose whether to rebalance?
 
 For every scenario specify: user intent, state before, user action, persisted data, visible result, available next actions, and failure cases.
 
@@ -251,8 +271,8 @@ These should be tested with representative users and real or realistic workflows
 | Timeboxing | Hybrid fixed and flexible allocations | Working direction |
 | Overruns | Record actual time honestly; allow adjustment | Working direction |
 | Recovery | Non-shaming, user-controlled, no forced backlog cleanup | Working direction |
-| Initial audience | Students, knowledge workers, irregular schedules are candidates | Open |
-| Product centre of gravity | Time-awareness with planning support is the current hypothesis | Open |
+| Initial audience | Independent creators, builders, and self-directed researchers | Leading direction; validate workflows |
+| Product centre of gravity | Time-awareness and deliberate time distribution, supported by planning | Working hypothesis |
 | Calendar/List/Kanban | Potential views over shared underlying data | Open |
 | Activity model | Independent timer target or session classification | Open |
 | MVP analytics | Daily/weekly planned-versus-actual reflection proposed | Needs validation |
@@ -260,8 +280,8 @@ These should be tested with representative users and real or realistic workflows
 
 ## 10. Recommended next steps
 
-1. **Choose the initial audience to investigate.** Interview or walk through workflows with people in the candidate groups; do not assume the same model fits all of them.
-2. **Validate the primary problem.** Determine whether the strongest pain is choosing work, allocating time, tracking actual time, or recovering from disrupted plans.
+1. **Validate the clarified audience.** Walk through real weeks with independent creators/builders and self-directed researchers. Compare people with one dominant project against people balancing several substantial pursuits.
+2. **Validate the primary problem.** Determine how much pain comes from protecting time against life's interruptions versus distributing time across several important pursuits. Establish which problem is most urgent and whether both belong in the first release.
 3. **Complete targeted research.** Prioritise time estimation/timeboxing, planning, personal informatics, task resumption, and motivation.
 4. **Conduct competitive analysis.** Compare real workflows rather than just feature checklists.
 5. **Walk through the ten scenarios.** Record edge cases and unresolved state transitions.
