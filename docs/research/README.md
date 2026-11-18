@@ -1,14 +1,23 @@
 # Cadence — Research Library
 
-Evidence base for Cadence: a desktop (later mobile) app that helps you keep
-track of your tasks and day-rhythm, and gently protects your body and your
-relationships from marathon sessions of deep work.
+Evidence base and product rationale for Cadence: a local-first desktop app
+that helps people organise commitments, plan time, track what actually
+happened, and maintain a humane relationship with their work and day-rhythm.
+
+## Start here
+
+- [Product foundations, research priorities & MVP scope](08-product-foundations-and-mvp.md) — the current working proposal for the product problem, audience hypotheses, research gaps, MVP boundary, validation scenarios, and open decisions.
+- [99-synthesis.md](99-synthesis.md) — existing research synthesis and its design implications.
+
+The product foundations document is a working proposal, not a validated
+specification. In particular, the initial audience and product positioning
+remain open decisions.
 
 ## Methodology / honesty statement
 
-- Every paper in this folder was **verified via live web search** against its
-  publisher page (ACM DL, PLOS, Nature, Sage, Wiley, Frontiers, PubMed) or an
-  institutional open repository before being written down.
+- Every paper in the research library was **verified via live web search**
+  against its publisher page (ACM DL, PLOS, Nature, Sage, Wiley, Frontiers,
+  PubMed) or an institutional open repository before being written down.
 - Abstracts are quoted/condensed from the publisher's own abstract text. Where
   a number or claim comes from a secondary summary (press release, aggregator),
   that is marked inline in each file.
@@ -28,6 +37,7 @@ relationships from marathon sessions of deep work.
 | [05-social-connection.md](05-social-connection.md) | 3 | Connection, isolation, weak ties — the founding premise |
 | [06-screen-use-and-wellbeing.md](06-screen-use-and-wellbeing.md) | 3 | Honest picture: screens, abstinence, detox — no guilt |
 | [07-breathing.md](07-breathing.md) | 1 | The physiologically real "breathe" microbreak |
+| [08-product-foundations-and-mvp.md](08-product-foundations-and-mvp.md) | — | Product problem, audience hypotheses, research gaps, MVP, validation |
 | [99-synthesis.md](99-synthesis.md) | — | Evidence → concrete design decisions & open questions |
 
 ## Verified papers (16 total)
