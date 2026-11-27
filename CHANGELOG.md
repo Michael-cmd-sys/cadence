@@ -15,6 +15,9 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
 ## [Unreleased]
 
 ### Added
+- Task status: Backlog, In progress, or Done replaces the completion
+  checkbox. Starting a session promotes a task to In progress, and Done
+  still blocks timing and new smaller steps.
 - Projects group related tasks, while reusable activities (such as reading,
   walks, or cooking) collect repeated time sessions without turning them into
   streaks or obligations.
@@ -35,6 +38,13 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
   transport controls; no glyph stand-ins.
 
 ### Changed
+- Starting a session now leads with the floating pill and hides the main
+  window; ending the session restores it. The tray's start item opens
+  Cadence instead of starting a session without a task.
+- Archive actions on Today and Projects confirm in place and say that
+  tracked time is kept.
+- Task completion is read from a single status value, so lists, filters
+  and guards cannot disagree about whether a task is done.
 - Today, Projects, Activities, and Settings now use plain-language guidance
   aimed at personal routines and everyday plans. Empty states explain a useful
   next step in place.
@@ -90,6 +100,8 @@ Version source of truth: `src-tauri/Cargo.toml` — synced into
   collapses it instantly.
 
 ### Removed
+- Release Please automation; releases are cut manually with
+  `scripts/sync-version.sh` and annotated tags.
 - Dead `timer_reset` command and frontend export — it was identical to
   stop and never called from any surface; the tray "Reset timer" item
   kept its direct-to-impl path.
