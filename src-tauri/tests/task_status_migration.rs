@@ -68,10 +68,9 @@ async fn status_defaults_to_backlog_and_rejects_unknown_values() {
         .expect("read status");
     assert_eq!(status, "backlog");
 
-    let rejected = sqlx::raw_sql(
-        "INSERT INTO tasks (name, status, created_at) VALUES ('bad', 'paused', 0)",
-    )
-    .execute(&db)
-    .await;
+    let rejected =
+        sqlx::raw_sql("INSERT INTO tasks (name, status, created_at) VALUES ('bad', 'paused', 0)")
+            .execute(&db)
+            .await;
     assert!(rejected.is_err(), "unknown status must violate the CHECK");
 }
