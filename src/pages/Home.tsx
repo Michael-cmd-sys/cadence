@@ -46,8 +46,8 @@ function Home() {
   onCleanup(() => window.removeEventListener("cadence:sessions-changed", sessionChanged));
 
   const tasks = createMemo(() => items().filter((item) => item.kind === "task" && item.parent_id == null));
-  const openTasks = createMemo(() => tasks().filter((task) => !task.is_completed));
-  const completedTasks = createMemo(() => tasks().filter((task) => task.is_completed));
+  const openTasks = createMemo(() => tasks().filter((task) => task.status !== "done"));
+  const completedTasks = createMemo(() => tasks().filter((task) => task.status === "done"));
   const activeTask = (id: number) => timer.taskId() === id || items().some((item) => item.parent_id === id && item.id === timer.taskId());
   const todayTotals = createMemo(() => {
     const result = new Map<number, number>();

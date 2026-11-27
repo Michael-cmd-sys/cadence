@@ -11,7 +11,6 @@ export interface ItemRow {
   project_name: string | null;
   parent_id: number | null;
   is_archived: boolean;
-  is_completed: boolean;
   status: TaskStatus;
   created_at: number;
 }

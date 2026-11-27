@@ -139,7 +139,7 @@ async fn timer_stop_impl(
 async fn create_session(db: &Db, task_id: i64) -> Result<(i64, String, bool), String> {
     let mut conn = db.acquire().await.map_err(|e| format!("db: {e}"))?;
     let row = sqlx::query(
-        "SELECT t.name, t.kind, t.is_archived, t.is_completed, \
+        "SELECT t.name, t.kind, t.is_archived, t.status, \
                 COALESCE(p.is_archived, 0) AS project_is_archived \
          FROM tasks t LEFT JOIN projects p ON p.id = t.project_id WHERE t.id = ?1",
     )
@@ -150,7 +150,7 @@ async fn create_session(db: &Db, task_id: i64) -> Result<(i64, String, bool), St
     let name: String = row.get("name");
     let kind: String = row.get("kind");
     let is_archived: i64 = row.get("is_archived");
-    let is_completed: i64 = row.get("is_completed");
+    let status: String = row.get("status");
     let project_is_archived: i64 = row.get("project_is_archived");
     if is_archived != 0 {
         return Err("That item has been archived.".into());
@@ -158,7 +158,7 @@ async fn create_session(db: &Db, task_id: i64) -> Result<(i64, String, bool), St
     if project_is_archived != 0 {
         return Err("That project has been archived.".into());
     }
-    if kind == "task" && is_completed != 0 {
+    if kind == "task" && status == "done" {
         return Err("That task is already complete.".into());
     }
 
@@ -196,7 +196,6 @@ struct TaskRow {
     project_name: Option<String>,
     parent_id: Option<i64>,
     is_archived: bool,
-    is_completed: bool,
     status: String,
     created_at: i64,
 }
@@ -244,7 +243,7 @@ async fn timer_start(
     let snap = timer_start_impl(&app, &db, &inner, task_id).await?;
     if snap.status == TimerStatus::Running {
         if let Some(id) = snap.task_id {
-            sqlx::query("UPDATE tasks SET status = 'in_progress', is_completed = 0 WHERE id = ?1 AND kind = 'task'")
+            sqlx::query("UPDATE tasks SET status = 'in_progress' WHERE id = ?1 AND kind = 'task'")
                 .bind(id)
                 .execute(db.inner())
                 .await
@@ -329,7 +328,7 @@ async fn item_create(
             return Err("Only tasks can have smaller steps.".into());
         }
         let parent = sqlx::query(
-            "SELECT kind, project_id, parent_id, is_archived, is_completed \
+            "SELECT kind, project_id, parent_id, is_archived, status \
              FROM tasks WHERE id = ?1",
         )
         .bind(parent_id)
@@ -341,7 +340,7 @@ async fn item_create(
             || parent.get::<Option<i64>, _>("parent_id").is_some()
             || parent.get::<Option<i64>, _>("project_id") != project_id
             || parent.get::<i64, _>("is_archived") != 0
-            || parent.get::<i64, _>("is_completed") != 0
+            || parent.get::<String, _>("status") == "done"
         {
             return Err("Choose an open project task for these smaller steps.".into());
         }
@@ -360,8 +359,8 @@ async fn item_create(
     }
     let now = chrono::Utc::now().timestamp();
     let result = sqlx::query(
-        "INSERT INTO tasks (name, kind, project_id, parent_id, is_archived, is_completed, created_at) \
-         VALUES (?1, ?2, ?3, ?4, 0, 0, ?5)",
+        "INSERT INTO tasks (name, kind, project_id, parent_id, is_archived, created_at) \
+         VALUES (?1, ?2, ?3, ?4, 0, ?5)",
     )
         .bind(&name)
         .bind(&kind)
@@ -385,7 +384,6 @@ async fn item_create(
         project_name: None,
         parent_id,
         is_archived: false,
-        is_completed: false,
         status: "backlog".into(),
         created_at: now,
     })
@@ -393,19 +391,19 @@ async fn item_create(
 
 #[tauri::command]
 async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
-    let rows = sqlx::query_as::<_, (i64, String, String, Option<i64>, Option<String>, Option<i64>, i64, i64, String, i64)>(
+    let rows = sqlx::query_as::<_, (i64, String, String, Option<i64>, Option<String>, Option<i64>, i64, String, i64)>(
         "SELECT t.id, t.name, t.kind, t.project_id, p.name, t.parent_id, t.is_archived, \
-                t.is_completed, t.status, t.created_at \
+                t.status, t.created_at \
          FROM tasks t LEFT JOIN projects p ON p.id = t.project_id \
          WHERE t.is_archived = 0 AND (t.project_id IS NULL OR p.is_archived = 0) \
-         ORDER BY t.is_completed, t.created_at DESC",
+         ORDER BY t.status = 'done', t.created_at DESC",
     )
     .fetch_all(db.inner())
     .await
     .map_err(|e| format!("load tasks: {e}"))?;
     Ok(rows
         .into_iter()
-        .map(|(id, name, kind, project_id, project_name, parent_id, is_archived, is_completed, status, created_at)| TaskRow {
+        .map(|(id, name, kind, project_id, project_name, parent_id, is_archived, status, created_at)| TaskRow {
             id,
             name,
             kind,
@@ -413,7 +411,6 @@ async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
             project_name,
             parent_id,
             is_archived: is_archived != 0,
-            is_completed: is_completed != 0,
             status,
             created_at,
         })
@@ -460,7 +457,7 @@ async fn item_complete(
     }
     if completed {
         let open_children: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM tasks WHERE parent_id = ?1 AND is_archived = 0 AND is_completed = 0",
+            "SELECT COUNT(*) FROM tasks WHERE parent_id = ?1 AND is_archived = 0 AND status != 'done'",
         )
         .bind(id)
         .fetch_one(db.inner())
@@ -470,8 +467,7 @@ async fn item_complete(
             return Err("Finish the smaller steps before completing this task.".into());
         }
     }
-    sqlx::query("UPDATE tasks SET is_completed = ?1, status = ?2 WHERE id = ?3 AND kind = 'task'")
-        .bind(completed)
+    sqlx::query("UPDATE tasks SET status = ?1 WHERE id = ?2 AND kind = 'task'")
         .bind(if completed { "done" } else { "backlog" })
         .bind(id)
         .execute(db.inner())
@@ -508,7 +504,7 @@ async fn item_set_status(
     if inner.lock().unwrap().open_task_id() == Some(id) && status != "in_progress" {
         return Err("Finish the active session before moving this task back.".into());
     }
-    sqlx::query("UPDATE tasks SET status = ?1, is_completed = 0 WHERE id = ?2 AND kind = 'task'")
+    sqlx::query("UPDATE tasks SET status = ?1 WHERE id = ?2 AND kind = 'task'")
         .bind(status)
         .bind(id)
         .execute(db.inner())

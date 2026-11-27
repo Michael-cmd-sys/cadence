@@ -47,7 +47,7 @@ export default function Projects() {
   const rootItems = createMemo(() => projectItems().filter((item) => item.parent_id == null));
   const childrenOf = (id: number) => projectItems().filter((item) => item.parent_id === id);
   const isExpanded = (id: number) => (childrenOf(id).length > 0 && !collapsed().has(id)) || addingUnder() === id;
-  const openItems = createMemo(() => projectItems().filter((item) => !item.is_completed));
+  const openItems = createMemo(() => projectItems().filter((item) => item.status !== "done"));
   const projectSessions = createMemo(() => sessions().filter((session) => session.project_id === selectedId()));
   const totals = createMemo(() => {
     const result = new Map(timeTotals());
@@ -234,7 +234,7 @@ export default function Projects() {
               <For each={projects()} keyed={(project) => project.id}>
                 {(project) => {
                   const current = createMemo(project);
-                  const count = createMemo(() => items().filter((item) => item.project_id === current().id && item.kind === "task" && !item.is_completed).length);
+                  const count = createMemo(() => items().filter((item) => item.project_id === current().id && item.kind === "task" && item.status !== "done").length);
                   const seconds = createMemo(() => items()
                     .filter((item) => item.project_id === current().id)
                     .reduce((total, item) => total + (totals().get(item.id) ?? 0), 0));
@@ -332,7 +332,7 @@ export default function Projects() {
                   <For each={rootItems()} keyed={(item) => item.id}>
                     {(item) => {
                       const children = createMemo(() => childrenOf(item().id));
-                      const hasOpenChildren = createMemo(() => children().some((child) => !child.is_completed));
+                      const hasOpenChildren = createMemo(() => children().some((child) => child.status !== "done"));
                       return (
                       <div>
                       <ItemRow
@@ -346,13 +346,13 @@ export default function Projects() {
                         onArchive={() => void archiveTask(item())}
                         childCount={() => children().length}
                         childrenOpen={() => isExpanded(item().id)}
-                        checkboxDisabled={() => !item().is_completed && hasOpenChildren()}
+                        statusLocked={() => item().status !== "done" && hasOpenChildren()}
                         onToggleChildren={() => setCollapsed((current) => {
                           const next = new Set(current);
                           if (isExpanded(item().id)) next.add(item().id); else next.delete(item().id);
                           return next;
                         })}
-                        onAddChild={!item().is_completed ? () => { setAddingUnder(item().id); setCollapsed((current) => { const next = new Set(current); next.delete(item().id); return next; }); } : undefined}
+                        onAddChild={item().status !== "done" ? () => { setAddingUnder(item().id); setCollapsed((current) => { const next = new Set(current); next.delete(item().id); return next; }); } : undefined}
                       />
                       <Show when={isExpanded(item().id)}>
                         <div class="ml-7 border-l border-line pl-3">

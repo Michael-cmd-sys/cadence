@@ -18,7 +18,7 @@ export default function ItemRow(props: {
   showProject?: boolean;
   childCount?: Accessor<number>;
   childrenOpen?: Accessor<boolean>;
-  checkboxDisabled?: Accessor<boolean>;
+  statusLocked?: Accessor<boolean>;
   startDisabled?: Accessor<boolean>;
   onToggleChildren?: () => void;
   onAddChild?: () => void;
@@ -28,7 +28,7 @@ export default function ItemRow(props: {
   return (
     <div
       class={`group flex min-h-14 items-center gap-3 border-b border-line px-1 transition-colors ${
-        props.item().is_completed ? "text-ink-3" : "text-ink"
+        props.item().status === "done" ? "text-ink-3" : "text-ink"
       }`}
     >
       <Show when={props.item().kind === "task" && props.onStatusChange}>
@@ -38,15 +38,15 @@ export default function ItemRow(props: {
           class={`select-chevron h-8 w-[112px] shrink-0 rounded border border-line-strong bg-raised px-2 text-[11.5px] font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${props.item().status === "in_progress" ? "text-accent" : props.item().status === "done" ? "text-ink-3" : "text-ink-2"}`}
           value={props.item().status}
           onChange={(event) => props.onStatusChange?.(event.currentTarget.value as TaskStatus)}
-          disabled={props.active?.() || (props.item().status !== "done" && props.checkboxDisabled?.())}
-          title={props.active?.() ? "Pause or end the session before changing status" : props.checkboxDisabled?.() ? "Finish the smaller steps first" : "Change task status"}
+          disabled={props.active?.() || (props.item().status !== "done" && props.statusLocked?.())}
+          title={props.active?.() ? "Pause or end the session before changing status" : props.statusLocked?.() ? "Finish the smaller steps first" : "Change task status"}
         >
           <option value="backlog">Backlog</option>
           <option value="in_progress">In progress</option>
           <option value="done">Done</option>
         </select>
       </Show>
-      <span class={`min-w-0 flex-1 truncate text-[15px] ${props.item().is_completed ? "line-through" : ""}`}>
+      <span class={`min-w-0 flex-1 truncate text-[15px] ${props.item().status === "done" ? "line-through" : ""}`}>
         {props.item().name}
       </span>
       <Show when={props.onToggleChildren}>
@@ -106,9 +106,9 @@ export default function ItemRow(props: {
             : "text-ink-2 hover:bg-white/6 hover:text-ink"
         }`}
         onClick={props.onStart}
-        aria-label={props.running() ? `Timing ${props.item().name}` : props.startDisabled?.() ? `Finish the smaller step before timing ${props.item().name}` : props.item().is_completed ? `Reopen ${props.item().name} before timing` : `Start timing ${props.item().name}`}
-        title={props.running() ? "Currently timing" : props.startDisabled?.() ? "Finish the active smaller step first" : props.item().is_completed ? "Reopen this task before timing it" : "Start timer"}
-        disabled={props.running() || props.startDisabled?.() || props.item().is_completed}
+        aria-label={props.running() ? `Timing ${props.item().name}` : props.startDisabled?.() ? `Finish the smaller step before timing ${props.item().name}` : props.item().status === "done" ? `Reopen ${props.item().name} before timing` : `Start timing ${props.item().name}`}
+        title={props.running() ? "Currently timing" : props.startDisabled?.() ? "Finish the active smaller step first" : props.item().status === "done" ? "Reopen this task before timing it" : "Start timer"}
+        disabled={props.running() || props.startDisabled?.() || props.item().status === "done"}
       >
         <Show when={props.running()} fallback={<IconPlay width={13} height={13} fill="currentColor" />}>
           <span class="breathe size-2 rounded-full bg-accent" />
