@@ -46,14 +46,11 @@ decisions behind the app.
 ## Releases
 
 Use Conventional Commits (`feat:`, `fix:`, `perf:`, and `BREAKING CHANGE:`).
-Release Please opens or updates a release pull request on `main`; merging it
-updates the changelog, Cargo version, app manifests, lockfile and Git tag together.
-Routine `chore:` commits do not change the app version under semantic
-versioning. The app version is kept in sync across Cargo, Tauri and package
-manifests by the release workflow.
-
-Enable **Allow GitHub Actions to create and approve pull requests** in the
-repository's Actions settings so the workflow can open its release pull request.
+To cut a release, bump the version in `src-tauri/Cargo.toml` (the source of
+truth), run `scripts/sync-version.sh` to propagate it to `package.json`,
+`tauri.conf.json` and `Cargo.lock`, add the changelog entry, then tag the
+commit `vX.Y.Z`. Routine `chore:` commits do not change the app version under
+semantic versioning.
 
 Empty states use small, original SVG cues for a next task, nested project steps,
 and repeated activity sessions, drawn in Cadence's dark palette and amber accent.
