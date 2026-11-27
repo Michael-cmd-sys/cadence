@@ -23,6 +23,23 @@ fn show_window(app: &AppHandle, label: &str) {
     }
 }
 
+fn focus_pill(app: &AppHandle) {
+    if let Some(pill) = app.get_webview_window("pill") {
+        let _ = pill.show();
+        let _ = pill.set_always_on_top(true);
+    }
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.hide();
+    }
+}
+
+fn restore_main(app: &AppHandle) {
+    show_window(app, "main");
+    if let Some(pill) = app.get_webview_window("pill") {
+        let _ = pill.hide();
+    }
+}
+
 // Every entry point (main window, pill, tray) funnels through these impls,
 // so a timer run with a task always records its session wherever it is
 // started or stopped.
@@ -180,6 +197,7 @@ struct TaskRow {
     parent_id: Option<i64>,
     is_archived: bool,
     is_completed: bool,
+    status: String,
     created_at: i64,
 }
 
@@ -223,7 +241,23 @@ async fn timer_start(
     inner: State<'_, Mutex<Timer>>,
     task_id: Option<i64>,
 ) -> Result<Snapshot, String> {
-    timer_start_impl(&app, &db, &inner, task_id).await
+    let snap = timer_start_impl(&app, &db, &inner, task_id).await?;
+    if snap.status == TimerStatus::Running {
+        if let Some(id) = snap.task_id {
+            sqlx::query("UPDATE tasks SET status = 'in_progress', is_completed = 0 WHERE id = ?1 AND kind = 'task'")
+                .bind(id)
+                .execute(db.inner())
+                .await
+                .map_err(|e| format!("mark task in progress: {e}"))?;
+        }
+        focus_pill(&app);
+    }
+    Ok(snap)
+}
+
+#[tauri::command]
+fn pill_open_main(app: AppHandle) {
+    restore_main(&app);
 }
 
 #[tauri::command]
@@ -256,7 +290,7 @@ async fn timer_take_break(
         timer.snapshot(Instant::now())
     };
     let _ = app.emit("timer://state", snap.clone());
-    show_window(&app, "main");
+    restore_main(&app);
     let _ = app.emit_to("main", "break://breathe", ());
     Ok(snap)
 }
@@ -267,7 +301,9 @@ async fn timer_stop(
     db: State<'_, Db>,
     inner: State<'_, Mutex<Timer>>,
 ) -> Result<Snapshot, String> {
-    timer_stop_impl(&app, &db, &inner).await
+    let snap = timer_stop_impl(&app, &db, &inner).await?;
+    restore_main(&app);
+    Ok(snap)
 }
 
 #[tauri::command]
@@ -350,15 +386,16 @@ async fn item_create(
         parent_id,
         is_archived: false,
         is_completed: false,
+        status: "backlog".into(),
         created_at: now,
     })
 }
 
 #[tauri::command]
 async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
-    let rows = sqlx::query_as::<_, (i64, String, String, Option<i64>, Option<String>, Option<i64>, i64, i64, i64)>(
+    let rows = sqlx::query_as::<_, (i64, String, String, Option<i64>, Option<String>, Option<i64>, i64, i64, String, i64)>(
         "SELECT t.id, t.name, t.kind, t.project_id, p.name, t.parent_id, t.is_archived, \
-                t.is_completed, t.created_at \
+                t.is_completed, t.status, t.created_at \
          FROM tasks t LEFT JOIN projects p ON p.id = t.project_id \
          WHERE t.is_archived = 0 AND (t.project_id IS NULL OR p.is_archived = 0) \
          ORDER BY t.is_completed, t.created_at DESC",
@@ -368,7 +405,7 @@ async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
     .map_err(|e| format!("load tasks: {e}"))?;
     Ok(rows
         .into_iter()
-        .map(|(id, name, kind, project_id, project_name, parent_id, is_archived, is_completed, created_at)| TaskRow {
+        .map(|(id, name, kind, project_id, project_name, parent_id, is_archived, is_completed, status, created_at)| TaskRow {
             id,
             name,
             kind,
@@ -377,6 +414,7 @@ async fn item_list(db: State<'_, Db>) -> Result<Vec<TaskRow>, String> {
             parent_id,
             is_archived: is_archived != 0,
             is_completed: is_completed != 0,
+            status,
             created_at,
         })
         .collect())
@@ -432,8 +470,46 @@ async fn item_complete(
             return Err("Finish the smaller steps before completing this task.".into());
         }
     }
-    sqlx::query("UPDATE tasks SET is_completed = ?1 WHERE id = ?2 AND kind = 'task'")
+    sqlx::query("UPDATE tasks SET is_completed = ?1, status = ?2 WHERE id = ?3 AND kind = 'task'")
         .bind(completed)
+        .bind(if completed { "done" } else { "backlog" })
+        .bind(id)
+        .execute(db.inner())
+        .await
+        .map_err(|e| format!("update task: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn item_set_status(
+    db: State<'_, Db>,
+    inner: State<'_, Mutex<Timer>>,
+    id: i64,
+    status: String,
+) -> Result<(), String> {
+    if !matches!(status.as_str(), "backlog" | "in_progress" | "done") {
+        return Err("Choose Backlog, In progress, or Done.".into());
+    }
+    if status == "done" {
+        return item_complete(db, inner, id, true).await;
+    }
+    if status == "backlog" {
+        let open_children: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM tasks WHERE parent_id = ?1 AND is_archived = 0 AND status != 'done'",
+        )
+        .bind(id)
+        .fetch_one(db.inner())
+        .await
+        .map_err(|e| format!("check smaller steps: {e}"))?;
+        if open_children > 0 {
+            return Err("Finish or move the smaller steps first.".into());
+        }
+    }
+    if inner.lock().unwrap().open_task_id() == Some(id) && status != "in_progress" {
+        return Err("Finish the active session before moving this task back.".into());
+    }
+    sqlx::query("UPDATE tasks SET status = ?1, is_completed = 0 WHERE id = ?2 AND kind = 'task'")
+        .bind(status)
         .bind(id)
         .execute(db.inner())
         .await
@@ -681,7 +757,7 @@ pub fn run() {
             spawn_pill_hover(handle.clone());
 
             let show = MenuItemBuilder::new("Show Cadence").id("show").build(app)?;
-            let start_pause = MenuItemBuilder::new("Start timer")
+            let start_pause = MenuItemBuilder::new("Choose what to work on")
                 .id("start-pause")
                 .build(app)?;
             let reset = MenuItemBuilder::new("Reset timer").id("reset").build(app)?;
@@ -711,20 +787,15 @@ pub fn run() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => show_window(app, "main"),
+                    "show" => restore_main(app),
                     "start-pause" => {
                         let h = app.clone();
                         tauri::async_runtime::spawn(async move {
-                            let db = h.state::<Db>();
                             let inner = h.state::<Mutex<Timer>>();
-                            let res = if inner.lock().unwrap().is_running() {
+                            if inner.lock().unwrap().is_running() {
                                 timer_pause_impl(&h, &inner).await;
-                                Ok(())
                             } else {
-                                timer_start_impl(&h, &db, &inner, None).await.map(|_| ())
-                            };
-                            if let Err(e) = res {
-                                eprintln!("[tray] timer toggle failed: {e}");
+                                restore_main(&h);
                             }
                         });
                     }
@@ -736,15 +807,12 @@ pub fn run() {
                             if let Err(e) = timer_stop_impl(&h, &db, &inner).await {
                                 eprintln!("[tray] timer reset failed: {e}");
                             }
+                            restore_main(&h);
                         });
                     }
                     "pill-toggle" => {
                         if let Some(pill) = app.get_webview_window("pill") {
-                            if pill.is_visible().unwrap_or(true) {
-                                let _ = pill.hide();
-                            } else {
-                                let _ = pill.show();
-                            }
+                            let _ = pill.hide();
                         }
                     }
                     "quit" => app.exit(0),
@@ -757,7 +825,7 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        show_window(tray.app_handle(), "main");
+                        restore_main(tray.app_handle());
                     }
                 })
                 .build(app)?;
@@ -798,10 +866,12 @@ pub fn run() {
             timer_defer_break,
             timer_take_break,
             timer_stop,
+            pill_open_main,
             item_create,
             item_list,
             item_archive,
             item_complete,
+            item_set_status,
             item_time_totals,
             project_create,
             project_list,

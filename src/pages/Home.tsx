@@ -1,8 +1,8 @@
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import IconPlus from "~icons/lucide/plus";
 import ItemRow from "../components/ItemRow";
-import { archiveItem, completeTask, createItem, itemTimeTotals, listItems, listProjects, todaySessions } from "../tasks";
-import type { ItemRow as Item, ProjectRow, SessionRow } from "../tasks";
+import { archiveItem, createItem, itemTimeTotals, listItems, listProjects, setTaskStatus, todaySessions } from "../tasks";
+import type { ItemRow as Item, ProjectRow, SessionRow, TaskStatus } from "../tasks";
 import { clockFromEpoch } from "../tasks";
 import { createTimerStore, formatElapsed, humanDuration } from "../timer";
 import taskArt from "../assets/empty-today.svg";
@@ -107,9 +107,9 @@ function Home() {
     }
   };
 
-  const toggleComplete = async (itemId: number, completed: boolean) => {
+  const changeStatus = async (itemId: number, status: TaskStatus) => {
     try {
-      await completeTask(itemId, completed);
+      await setTaskStatus(itemId, status);
       await refresh();
     } catch (e) {
       report(e);
@@ -213,7 +213,7 @@ function Home() {
                     active={() => activeTask(item().id) && timer.status() !== "idle"}
                     startDisabled={() => activeTask(item().id) && timer.taskId() !== item().id}
                     onStart={() => void startItem(item().id)}
-                    onComplete={(completed) => void toggleComplete(item().id, completed)}
+                    onStatusChange={(status) => void changeStatus(item().id, status)}
                     onArchive={() => void archive(item().id)}
                     showProject
                   />
@@ -242,7 +242,7 @@ function Home() {
                       active={() => activeTask(item().id) && timer.status() !== "idle"}
                       startDisabled={() => activeTask(item().id) && timer.taskId() !== item().id}
                       onStart={() => void startItem(item().id)}
-                      onComplete={(completed) => void toggleComplete(item().id, completed)}
+                      onStatusChange={(status) => void changeStatus(item().id, status)}
                       onArchive={() => void archive(item().id)}
                       showProject
                     />

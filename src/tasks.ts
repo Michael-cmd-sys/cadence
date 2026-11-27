@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type ItemKind = "task" | "activity";
+export type TaskStatus = "backlog" | "in_progress" | "done";
 
 export interface ItemRow {
   id: number;
@@ -11,6 +12,7 @@ export interface ItemRow {
   parent_id: number | null;
   is_archived: boolean;
   is_completed: boolean;
+  status: TaskStatus;
   created_at: number;
 }
 
@@ -54,6 +56,8 @@ export const createItem = (
 export const archiveItem = (id: number) => invoke("item_archive", { id });
 export const completeTask = (id: number, completed: boolean) =>
   invoke("item_complete", { id, completed });
+export const setTaskStatus = (id: number, status: TaskStatus) =>
+  invoke("item_set_status", { id, status });
 export const itemTimeTotals = () => invoke<ItemTimeTotal[]>("item_time_totals");
 export const listProjects = () => invoke<ProjectRow[]>("project_list");
 export const createProject = (name: string) =>

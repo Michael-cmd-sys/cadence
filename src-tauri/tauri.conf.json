@@ -37,7 +37,7 @@
         "resizable": true,
         "maximizable": false,
         "minimizable": false,
-        "visible": true,
+        "visible": false,
         "focus": false
       }
     ],

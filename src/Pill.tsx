@@ -1,6 +1,7 @@
 import { currentMonitor, getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { PhysicalPosition } from "@tauri-apps/api/dpi";
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { Dynamic } from "@solidjs/web";
 import IconPause from "~icons/lucide/pause";
 import IconPlay from "~icons/lucide/play";
@@ -135,8 +136,10 @@ export default function Pill() {
   const view = createMemo(() => timerView[timer.status()]);
   const primary = () => {
     if (timer.status() === "running") void timer.pause();
-    else void timer.start();
+    else if (timer.status() === "paused") void timer.start();
   };
+
+  const openCadence = () => void invoke("pill_open_main");
 
   const beginDrag = (e: MouseEvent) => {
     if (!inApp()) return;
@@ -174,20 +177,20 @@ export default function Pill() {
       <Show when={timer.breakDue()} fallback={
         <>
           <span
-            class={`flex min-w-0 shrink-0 items-baseline gap-1.5 ${revealBase} ${expanded() ? "opacity-100 max-w-40" : "opacity-0 max-w-0"}`}
+            class={`flex min-w-0 shrink-0 items-baseline gap-1.5 ${revealBase} ${expanded() ? "opacity-100 max-w-48" : "opacity-0 max-w-0"}`}
             aria-hidden={expanded() ? "false" : "true"}
           >
-            <Show when={timer.taskName()} fallback={<span class="text-xs leading-4 font-medium whitespace-nowrap text-ink-2">{view().label}</span>}>
-              <span class="max-w-36 truncate text-xs leading-4 font-medium text-ink-2" title={timer.taskName() ?? undefined}>
-                {timer.taskName()}
-              </span>
-            </Show>
+            <button class="max-w-44 truncate rounded px-1 text-left text-xs leading-5 font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent" onClick={openCadence} title={`Open Cadence · ${timer.taskName() ?? "No task selected"}`} tabindex={expanded() ? 0 : -1}>
+              {timer.taskName() ?? "Choose a task in Cadence"}
+            </button>
           </span>
           <span class={`flex items-center ${revealBase} ${expanded() ? "opacity-100 max-w-24" : "opacity-0 max-w-0"}`} aria-hidden={expanded() ? "false" : "true"}>
             <span class="mr-1.5 h-5 w-px bg-white/12" aria-hidden="true" />
-            <button class={pillBtn} onClick={primary} title={view().primary} aria-label={view().primary} tabindex={expanded() ? 0 : -1}>
-              <Dynamic component={iconFor[view().icon]} width={14} height={14} class="fill-current" />
-            </button>
+            <Show when={timer.status() !== "idle"}>
+              <button class={pillBtn} onClick={primary} title={view().primary} aria-label={view().primary} tabindex={expanded() ? 0 : -1}>
+                <Dynamic component={iconFor[view().icon]} width={14} height={14} class="fill-current" />
+              </button>
+            </Show>
             <Show when={timer.status() !== "idle"}>
               <button class={pillBtn} onClick={() => void timer.stop()} title="End session" aria-label="End session" tabindex={expanded() ? 0 : -1}>
                 <IconStop width={12} height={12} class="fill-current" />

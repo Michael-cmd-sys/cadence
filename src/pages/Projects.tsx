@@ -6,15 +6,15 @@ import ItemRow from "../components/ItemRow";
 import {
   archiveProject,
   archiveItem,
-  completeTask,
   createItem,
   createProject,
   itemTimeTotals,
   listItems,
   listProjects,
   todaySessions,
+  setTaskStatus,
 } from "../tasks";
-import type { ItemRow as Item, ProjectRow, SessionRow } from "../tasks";
+import type { ItemRow as Item, ProjectRow, SessionRow, TaskStatus } from "../tasks";
 import { createTimerStore, humanDuration } from "../timer";
 import projectArt from "../assets/empty-project-steps.svg";
 
@@ -150,9 +150,9 @@ export default function Projects() {
     }
   };
 
-  const complete = async (item: Item, done: boolean) => {
+  const changeStatus = async (item: Item, status: TaskStatus) => {
     try {
-      await completeTask(item.id, done);
+      await setTaskStatus(item.id, status);
       await refresh();
     } catch (e) {
       report(e);
@@ -280,15 +280,23 @@ export default function Projects() {
                     <p class="font-mono text-[20px] text-ink">{humanDuration(projectTotal())}</p>
                     <p class="text-[12px] text-ink-3">total tracked</p>
                   </div>
-                  <button
-                    class={`${secondaryButton} ${confirmArchive() ? "text-fault" : ""}`}
-                    onClick={() => confirmArchive() ? void onArchive() : setConfirmArchive(true)}
-                    disabled={projectRunning()}
-                    title={projectRunning() ? "Finish the running timer before archiving this project" : "Archive project"}
-                  >
-                    <IconArchive width={13} height={13} />
-                    {confirmArchive() ? "Archive project?" : "Archive"}
-                  </button>
+                  <Show when={confirmArchive()} fallback={
+                    <button
+                      class={secondaryButton}
+                      onClick={() => setConfirmArchive(true)}
+                      disabled={projectRunning()}
+                      title={projectRunning() ? "Finish the running timer before archiving this project" : "Archive project and its tasks"}
+                    >
+                      <IconArchive width={13} height={13} />
+                      Archive
+                    </button>
+                  }>
+                    <div class="flex flex-wrap items-center justify-end gap-1 rounded border border-line-strong bg-raised p-1.5" role="group" aria-label={`Archive ${project.name}`}>
+                      <span class="px-2 text-[11px] text-ink-2">Hide project and tasks? Time stays logged.</span>
+                      <button class="min-h-8 rounded px-2 text-[12px] text-ink-2 hover:bg-white/6 focus-visible:outline-2 focus-visible:outline-accent" onClick={() => setConfirmArchive(false)}>Keep</button>
+                      <button class="min-h-8 rounded bg-fault/12 px-2.5 text-[12px] font-semibold text-fault hover:bg-fault/20 focus-visible:outline-2 focus-visible:outline-accent" onClick={() => void onArchive()}>Archive project</button>
+                    </div>
+                  </Show>
                 </div>
               </div>
 
@@ -334,7 +342,7 @@ export default function Projects() {
                         active={() => (timer.taskId() === item().id || children().some((child) => child.id === timer.taskId())) && timer.status() !== "idle"}
                         startDisabled={() => children().some((child) => child.id === timer.taskId())}
                         onStart={() => void start(item().id)}
-                        onComplete={(done) => void complete(item(), done)}
+                        onStatusChange={(status) => void changeStatus(item(), status)}
                         onArchive={() => void archiveTask(item())}
                         childCount={() => children().length}
                         childrenOpen={() => isExpanded(item().id)}
@@ -356,7 +364,7 @@ export default function Projects() {
                                 running={() => timer.taskId() === child().id && timer.status() === "running"}
                                 active={() => timer.taskId() === child().id && timer.status() !== "idle"}
                                 onStart={() => void start(child().id)}
-                                onComplete={(done) => void complete(child(), done)}
+                                onStatusChange={(status) => void changeStatus(child(), status)}
                                 onArchive={() => void archiveTask(child())}
                               />
                             )}

@@ -1,11 +1,10 @@
 import { type Accessor, Show, createSignal } from "solid-js";
 import IconArchive from "~icons/lucide/archive";
-import IconCheck from "~icons/lucide/check";
 import IconChevronDown from "~icons/lucide/chevron-down";
 import IconListTree from "~icons/lucide/list-tree";
 import IconPlay from "~icons/lucide/play";
 import IconPlus from "~icons/lucide/plus";
-import type { ItemRow as Item } from "../tasks";
+import type { ItemRow as Item, TaskStatus } from "../tasks";
 import { humanDuration } from "../timer";
 
 export default function ItemRow(props: {
@@ -14,7 +13,7 @@ export default function ItemRow(props: {
   running: Accessor<boolean>;
   active?: Accessor<boolean>;
   onStart: () => void;
-  onComplete?: (completed: boolean) => void;
+  onStatusChange?: (status: TaskStatus) => void;
   onArchive?: () => void;
   showProject?: boolean;
   childCount?: Accessor<number>;
@@ -32,20 +31,20 @@ export default function ItemRow(props: {
         props.item().is_completed ? "text-ink-3" : "text-ink"
       }`}
     >
-      <Show when={props.item().kind === "task"}>
-        <button
-          class={`flex size-6 shrink-0 items-center justify-center rounded-full border transition-[color,background-color,border-color,transform] active:scale-90 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-            props.item().is_completed
-              ? "border-accent bg-accent text-on-accent"
-              : "border-line-strong text-transparent hover:border-accent-dim hover:text-ink-3"
-          }`}
-          onClick={() => props.onComplete?.(!props.item().is_completed)}
-          aria-label={props.item().is_completed ? `Reopen ${props.item().name}` : `Complete ${props.item().name}`}
-          title={props.checkboxDisabled?.() ? "Finish the smaller steps first" : props.active?.() ? "Finish the timer before completing this task" : props.item().is_completed ? "Reopen task" : "Mark complete"}
-          disabled={props.active?.() || props.checkboxDisabled?.()}
+      <Show when={props.item().kind === "task" && props.onStatusChange}>
+        <label class="sr-only" for={`status-${props.item().id}`}>Status for {props.item().name}</label>
+        <select
+          id={`status-${props.item().id}`}
+          class={`select-chevron h-8 w-[112px] shrink-0 rounded border border-line-strong bg-raised px-2 text-[11.5px] font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${props.item().status === "in_progress" ? "text-accent" : props.item().status === "done" ? "text-ink-3" : "text-ink-2"}`}
+          value={props.item().status}
+          onChange={(event) => props.onStatusChange?.(event.currentTarget.value as TaskStatus)}
+          disabled={props.active?.() || (props.item().status !== "done" && props.checkboxDisabled?.())}
+          title={props.active?.() ? "Pause or end the session before changing status" : props.checkboxDisabled?.() ? "Finish the smaller steps first" : "Change task status"}
         >
-          <IconCheck width={12} height={12} stroke-width={2.2} />
-        </button>
+          <option value="backlog">Backlog</option>
+          <option value="in_progress">In progress</option>
+          <option value="done">Done</option>
+        </select>
       </Show>
       <span class={`min-w-0 flex-1 truncate text-[15px] ${props.item().is_completed ? "line-through" : ""}`}>
         {props.item().name}
@@ -82,21 +81,23 @@ export default function ItemRow(props: {
         {humanDuration(props.seconds())}
       </span>
       <Show when={props.onArchive}>
-        <button
-          class={`min-h-8 shrink-0 rounded px-2 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-35 ${confirmingArchive() ? "text-fault" : "text-ink-2 hover:bg-white/6 hover:text-ink"}`}
-          onClick={() => {
-            if (confirmingArchive()) props.onArchive?.();
-            else setConfirmingArchive(true);
-          }}
-          onBlur={() => setConfirmingArchive(false)}
-          disabled={props.active?.()}
-          aria-label={confirmingArchive() ? `Confirm archive ${props.item().name}` : `Archive ${props.item().name}`}
-          title={props.active?.() ? "Finish the timer before archiving" : "Archive"}
-        >
-          <Show when={confirmingArchive()} fallback={<IconArchive width={13} height={13} />}>
-            Archive?
-          </Show>
-        </button>
+        <Show when={confirmingArchive()} fallback={
+          <button
+            class="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded px-2 text-[12px] font-medium text-ink-2 transition-colors hover:bg-white/6 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-35"
+            onClick={() => setConfirmingArchive(true)}
+            disabled={props.active?.()}
+            aria-label={`Archive ${props.item().name}`}
+            title={props.active?.() ? "Finish the timer before archiving" : "Archive this task"}
+          >
+            <IconArchive width={13} height={13} />
+          </button>
+        }>
+          <div class="flex shrink-0 items-center gap-1.5 rounded border border-line-strong bg-raised px-2 py-1" role="group" aria-label={`Archive ${props.item().name}`}>
+            <span class="max-w-32 text-[11px] text-ink-2">Keep its time history?</span>
+            <button class="min-h-7 rounded px-2 text-[11px] text-ink-3 hover:bg-white/6 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent" onClick={() => setConfirmingArchive(false)}>Keep</button>
+            <button class="min-h-7 rounded bg-fault/12 px-2 text-[11px] font-semibold text-fault hover:bg-fault/20 focus-visible:outline-2 focus-visible:outline-accent" onClick={() => props.onArchive?.()}>Archive</button>
+          </div>
+        </Show>
       </Show>
       <button
         class={`flex size-9 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
