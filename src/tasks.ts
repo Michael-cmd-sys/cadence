@@ -53,8 +53,6 @@ export const createItem = (
   parentId: number | null = null,
 ) => invoke<ItemRow>("item_create", { name, kind, projectId, parentId });
 export const archiveItem = (id: number) => invoke("item_archive", { id });
-export const completeTask = (id: number, completed: boolean) =>
-  invoke("item_complete", { id, completed });
 export const setTaskStatus = (id: number, status: TaskStatus) =>
   invoke("item_set_status", { id, status });
 export const itemTimeTotals = () => invoke<ItemTimeTotal[]>("item_time_totals");
