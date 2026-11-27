@@ -11,7 +11,7 @@ make room for. There is no account, required schedule, or streak to maintain.
 2. Press the play button when you begin. Pause if you step away; finish when
    you are done. The live clock stays in the app shell and floating pill, and
    Cadence keeps each session with its task and project.
-3. Mark a task complete when it is finished. Its tracked time stays in the
+3. Set a task to **Done** when it is finished. Its tracked time stays in the
    history.
 4. On **Activities**, add reusable labels such as reading, walking, cooking,
    errands, or calling a friend. Start the same activity each time you do it;
