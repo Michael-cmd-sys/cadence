@@ -1,0 +1,14 @@
+[package]
+name = "nsh-app-nsh-app-cadence-describe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "nsh-app-nsh-app-cadence-describe"
+path = "main.rs"
+
+[dependencies]
+nsh-core = { version = "=0.9.0", features = ["declarations"] }
+app_nsh_app_cadence = { package = "nsh-app-cadence", path = "/home/cryptder/Workspace/github.com/Michael-cmd-sys/cadence" }
+workspace-hack = { package = "nsh-app-nsh-app-cadence-hack", path = "../hack" }

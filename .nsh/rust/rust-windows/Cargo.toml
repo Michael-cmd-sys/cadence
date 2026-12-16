@@ -1,0 +1,18 @@
+[package]
+name = "nsh-app-nsh-app-cadence-rust-windows"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "nsh-app-nsh-app-cadence-rust-windows"
+path = "main.rs"
+
+[dependencies]
+nsh-windows-app = { version = "=0.9.0", default-features = false }
+nsh-core = { version = "=0.9.0" }
+nsh-base = { version = "=0.9.0", default-features = false }
+app_nsh_app_cadence = { package = "nsh-app-cadence", path = "/home/cryptder/Workspace/github.com/Michael-cmd-sys/cadence" }
+
+[target.'cfg(windows)'.dependencies]
+nsh-platform-windows = { version = "=0.9.0", default-features = false }

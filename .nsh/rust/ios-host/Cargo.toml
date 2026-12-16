@@ -1,0 +1,18 @@
+[package]
+name = "nsh-app-nsh-app-cadence-ios-host"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "nsh-app-nsh-app-cadence-ios-host"
+path = "main.rs"
+
+[dependencies]
+nsh-ios-host = { version = "=0.9.0" }
+nsh-core = { version = "=0.9.0" }
+nsh-base = { version = "=0.9.0", features = ["highlight"] }
+app_nsh_app_cadence = { package = "nsh-app-cadence", path = "/home/cryptder/Workspace/github.com/Michael-cmd-sys/cadence" }
+workspace-hack = { package = "nsh-app-nsh-app-cadence-hack", path = "../hack" }
+[target.'cfg(target_os = "ios")'.dependencies]
+nsh-platform-ios = { version = "=0.9.0" }
