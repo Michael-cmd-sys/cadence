@@ -17,7 +17,7 @@ fn main() -> impl std::process::Termination {
         platform::AppOptions {
             title: "cadence".to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
-            app_id: "com.example.cadence".to_owned(),
+            app_id: "com.epimelos.cadence".to_owned(),
             size: (480, 640),
             ..Default::default()
         },

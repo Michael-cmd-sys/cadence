@@ -1,6 +1,6 @@
 {
   "name": "cadence",
-  "id": "com.example.cadence",
+  "id": "com.epilemos.cadence",
   "version": "1.0.0",
   "build": 1,
   "rust": ".",
